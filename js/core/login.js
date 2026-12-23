@@ -40,30 +40,15 @@ $('#loginForm').addEventListener('submit', e=>{
   if (lateRole()){ hHist = false; hPin = ''; hLateMode = false; hTry = false; setView('hand'); }
   toast('ยินดีต้อนรับ '+me().name);
 });
-/* พนักงาน: กะก่อนไม่ได้ส่งกะมา และยังไม่ได้กดรับกะ → คืน key ของกะก่อน (หน้าส่งกะขึ้นการ์ด "ไม่มีข้อมูลการส่งกะ" + ปุ่มรับกะ)
-   กดรับแล้วจำที่ store.handAck ไม่ปนกับบันทึกส่งกะจริง · ถ้าส่งย้อนหลังมาทีหลัง เอกสารจะขึ้นให้รับตามปกติ */
-function recvNone(){
-  if (!lateRole() || !me().sh || handIncLate()) return '';
-  const { date, hour } = handSlot(), cs = shiftOf(hour), p = prevShift(date, cs.id), k = p.date+'|'+p.sh.id;
-  return !(HD()[k] || {}).at && !(HD()[date+'|'+cs.id] || {}).at && !(store.handAck || {})[ackK(k)] ? k : '';
-}
-function recvNoneCard(k){
-  const [d, sid] = k.split('|'), sh = SHIFTS.find(x=>x.id===sid);
-  return `<div class="card hnone"><h3 style="margin:0 0 6px">ไม่มีข้อมูลการส่งกะ</h3><p class="muted" style="margin:0">กะก่อนหน้า: ${esc(sh.name)} ${shRange(sh)} · ${fmtDate(d)}</p>
-    <div class="rcbt">${handLateBtn()}<button type="button" class="btn primary" data-rctake="${k}">รับกะ</button></div></div>`;
-}
 /* รับกะแล้วกลับไปทำงาน (หน้าบันทึกการผลิต) · มีใบอื่นรอรับอีก = อยู่หน้าเดิม */
 function recvDone(msg){
   save(); hPin = ''; const { date, hour } = handSlot(), p = prevShift(date, shiftOf(hour).id), h = HD()[p.date+'|'+p.sh.id] || {};
-  if ((h.at && !h.recvBy) || handIncLate()){ renderHand(); scrollTo(0, 0); return toast('รับกะแล้ว · ยังมีบันทึกส่งกะรอรับอีก'); }
+  if ((h.at && !h.recvBy && hcPass(h)) || handIncLate()){ renderHand(); scrollTo(0, 0); return toast('รับกะแล้ว · ยังมีบันทึกส่งกะรอรับอีก'); }
   setView(myRole().id==='sh' ? 'review' : 'entry'); scrollTo(0, 0); handBadge(); toast(msg);
 }
-document.addEventListener('click', e=>{
-  const b = e.target.closest && e.target.closest('[data-rctake]'); if (!b) return;
-  (store.handAck = store.handAck || {})[ackK(b.dataset.rctake)] = { by:me().name, at:ymd(now())+'T'+now().toTimeString().slice(0,8) };
-  recvDone('รับกะแล้ว · เริ่มทำงานได้เลย');
-});
 function applyRole(){
+  hhWho = myRole().id==='sh' ? 'sh' : 'op'; hhDoc = ''; hHist = false; hChk = ''; hcDoc = ''; hcRet = false;   /* ประวัติส่งรับกะ: หัวหน้างานเปิดมาเจอของหัวหน้างานก่อน */
+  { const s = $('.nav a[data-go="hand"] span'); if (s) s.textContent = myRole().id==='hd' ? 'ประวัติการส่งรับกะ' : 'ส่งกะ'; }
   setTimeout(maybeTour, 600);
   updateQcBadge();
   if (myRole().id==='qc'){ const n = qcQueue().length; if (n) setTimeout(()=>toast(`มี ${n} ชั่วโมงรอตรวจ pHQC`), 400); }
@@ -85,7 +70,7 @@ function applyRole(){
     dl.querySelector('span').textContent = ad ? 'ตรวจและติดตามเอกสาร' : 'เอกสาร WIP1';
     { const sv = dl.querySelector('svg'); if (!dl.dataset.ic) dl.dataset.ic = sv.innerHTML; sv.innerHTML = ad ? '<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="m9 13 2 2 4-4"/>' : dl.dataset.ic; }   /* ออฟฟิศ: ไอคอนคลิปบอร์ดเช็ก */
     if (sm) sm.querySelector('span').textContent = ad ? 'งานบันทึก' : 'แดชบอร์ด'; }
-  adNav();
+  adNav(); handBadge();
   setView(myRole().start || myRole().views[0]);
 }
 document.addEventListener('click', e=>{ if (!e.target.closest('#meBox') && !e.target.closest('#userPop')) $('#userPop').classList.add('hide'); });

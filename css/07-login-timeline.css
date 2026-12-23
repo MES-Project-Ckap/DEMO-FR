@@ -79,24 +79,18 @@
 .hnb.ok{border-color:#B9DFC2;background:#EAF7ED}.hnb.ok .hni2{background:#1F7A3D;color:#fff}.hnb.ok b{color:#14532D}
 /* ปุ่มส่งกะย้อนหลัง: อยู่แถวเดียวกับ รับกะ / ส่งกะ · มีกะค้างส่ง = สีเหลือง */
 .btn.hlb{flex:none;height:48px;padding:0 20px;border-radius:14px;font-size:15px;font-weight:600;display:inline-flex;align-items:center;gap:8px;white-space:nowrap}
-.btn.hlb.on,.btn.hlb.on:hover{background:#FFF3C4;border-color:#E0A800;color:#5C4500}.btn.hlb i{font-style:normal;min-width:22px;height:22px;padding:0 6px;border-radius:99px;display:grid;place-items:center;background:#E0A800;color:#fff;font-size:13px}
+.f19 .hact .hlb,.f19 .hact .hsend{height:46px;border-radius:12px;font-size:15px;font-weight:600}.f19 .hact .hlb{background:#fff}
 .hnone{padding:40px;text-align:center}.hnone .hlb{margin:18px auto 0}
 .hlate{padding:18px 22px 20px;margin-bottom:14px}.hlate .hlh{display:flex;align-items:center;gap:14px}.hlate .hlbk{flex:none;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:12px;background:#fff}.hlate .hlbk svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}.hlate .hlh>div{flex:1;min-width:0}
 .hlate h2{margin:0;font-size:18px}.hlate .hlh small{display:block;margin-top:2px;font-size:13.5px;color:var(--muted)}
 .hlate .hlf{display:grid;grid-template-columns:300px minmax(0,1fr);gap:14px;margin-top:14px}.hlate label{display:block;font-size:13.5px;color:var(--muted)}.hlate label .req{color:var(--danger)}
-.hlate select,.hlate input{display:block;width:100%;height:42px;margin-top:5px;padding:0 12px;border:1px solid #8A9385;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
+.hlate select,.hlate input{display:flex;width:100%;height:42px;margin-top:5px;padding:0 12px;border:1px solid #8A9385;border-radius:10px;background:#fff;font:inherit;font-size:15px;color:var(--ink)}
 .hlate select:focus,.hlate input:focus{outline:2px solid var(--focus);outline-offset:0;border-color:transparent}
 .hlate.err input{border-color:var(--danger);background:#FDECEA}.hlate .flash{animation:hflash 1.6s ease}
 /* การ์ดหลังส่งแล้ว: แถวบนขาว (กลับ · ชื่อหน้า · เลือกวัน) + แถบผลการส่ง เหลือง = ย้อนหลัง / เขียว = ตามเวลา */
 .hlate.done{padding:0;overflow:hidden}.hlate.done .hlh{padding:14px 18px}.hlate.done .hlh select{flex:none;width:250px;margin:0}
-.hlr2{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:0 14px;padding:16px 18px;background:#FFF3C4;border-top:1px solid #EBD58A;color:#5C4500}
-.hlr2.ok{background:#E6F5EA;border-color:#BFE0C8;color:#14532D}
-.hlr2 .hlk{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#E0A800;color:#fff}.hlr2.ok .hlk{background:#1F7A3D}
-.hlr2 .hlk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.hlr2 b{font-size:17px;font-weight:600}.hlr2 p{margin:0;padding-left:18px;border-left:1px solid rgba(60,50,0,.18);font-size:15px;color:var(--ink)}.hlr2 p small,.hlr2 .why small{display:block;font-size:12.5px;color:var(--muted)}
-.hlr2 p+p{margin-left:4px}.hlr2 .why{grid-column:2/-1;margin-top:10px;padding-top:10px;border-top:1px solid rgba(60,50,0,.14);font-size:15px;color:var(--ink);overflow-wrap:anywhere}
 .hnar{max-width:900px;margin:0 auto}   /* หน้าดูเอกสาร: ส่วนหัวกว้างเท่าแผ่นเอกสาร */
-@media(max-width:760px){.hlate .hlf{grid-template-columns:1fr}.hlate .hlh{flex-wrap:wrap}.hlate.done .hlh select{width:100%}.hlr2{grid-template-columns:auto minmax(0,1fr)}.hlr2 p{grid-column:2;margin:8px 0 0 !important;padding:0;border:0}.f19 .hact,.f19act{flex-wrap:wrap}.btn.hlb{justify-content:center}}
+@media(max-width:760px){.hlate .hlf{grid-template-columns:1fr}.hlate .hlh{flex-wrap:wrap}.hlate.done .hlh select{width:100%}.f19 .hact,.f19act{flex-wrap:wrap}.btn.hlb{justify-content:center}}
 .hdemo2{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px;font-size:13px;color:var(--muted)}
 .hdemo2 button{height:34px;padding:0 14px;border-radius:999px;border:1px dashed #C9D6C1;background:#F7FAF4;color:var(--forest);font:inherit;font-size:13px;cursor:pointer}
 .hdemo2 button:hover{border-color:var(--forest)}
@@ -113,41 +107,34 @@ table tr td.chg:not(.bad){background:#FFFDC2 !important}
 .tl-s>span{display:flex;flex-direction:column;line-height:1.25}.tl-s b{font-size:13.5px;font-weight:600}.tl-s small{font-size:11.5px;color:var(--muted)}
 .tl-s.d i{background:var(--ok);border-color:var(--ok);color:#fff}.tl-s.d b{color:var(--ink)}
 .tl-s.c i{background:var(--c1);border-color:var(--c1);color:#fff}.tl-s.c b{color:var(--c1)}
-.tl-g{flex:1}
-.tl-w,.tl-n{font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px;white-space:nowrap}
-.tl-w{background:var(--danger-bg);color:var(--danger)}.tl-n{background:var(--sunken);color:var(--muted)}
 .tl-ls{margin-top:10px;border-top:1px dashed var(--line);padding-top:8px}
 .tl-ls summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted);list-style:none}.tl-ls summary::-webkit-details-marker{display:none}
 .tl-ls summary:before{content:'▸ '}.tl-ls[open] summary:before{content:'▾ '}
 .tl-ls ol{list-style:none;margin:12px 0 0;padding:0}
-.tl-ls li{display:grid;grid-template-columns:150px 1fr;gap:14px;padding:4px 0 14px 22px;position:relative;font-size:13.5px}
+.tl-ls li{display:grid;grid-template-columns:62px 1fr;gap:12px;padding:4px 0 8px 22px;position:relative;font-size:13.5px}
 .tl-ls li:after{content:'';position:absolute;left:4px;top:0;bottom:0;width:1px;background:var(--line)}
-.tl-ls li:first-child:after{top:10px}.tl-ls li:last-child:after{bottom:auto;height:10px}
+.tl-ls li.tl-d+li:after{top:10px}.tl-ls li:last-child:after,.tl-ls li:has(+.tl-d):after{bottom:auto;height:10px}.tl-ls li.tl-d+li:last-child:after,.tl-ls li.tl-d+li:has(+.tl-d):after{display:none}
 .tl-ls li:before{content:'';position:absolute;left:0;top:8px;width:9px;height:9px;border-radius:50%;background:var(--strong);z-index:1}
-.tl-ls li.k-edit:before,.tl-ls li.k-late:before{background:#D39A2C}.tl-ls li.k-ret:before{background:var(--danger)}.tl-ls li.k-go:before,.tl-ls li.k-ok:before{background:var(--ok)}
+/* สีตามประเภทรายการ ทั้งจุดและชื่อรายการ (23/12): แก้ไข = ส้ม · ส่ง = เขียว · ตีกลับ = แดง · อื่นๆ (ตรวจ ลงนาม บันทึกย้อนหลัง) = จุดเทา ตัวดำ */
+.tl-ls li.k-edit{--k:#D06200}.tl-ls li.k-go{--k:var(--ok)}.tl-ls li.k-ret{--k:var(--danger)}.tl-ls li:is(.k-edit,.k-go,.k-ret):before{background:var(--k)}.tl-ls li.k-edit:before{background:#F28A0C}
 .tl-ls time{color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
-.tl-h1{line-height:1.5}.tl-h1 b{font-weight:600;color:var(--ink)}.tl-ls li.k-ret .tl-h1 b{color:var(--danger)}
+.tl-h1{line-height:1.5}.tl-h1 b{font-weight:600;color:var(--k,var(--ink))}
 .tl-ro{color:var(--muted)}.tl-mu{color:var(--strong)}
-.tl-nt{color:var(--muted);font-size:12.5px;margin-top:4px}
+.tl-ls li.tl-d{display:block;padding:6px 0 4px;font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums}.tl-ls li.tl-d:before,.tl-ls li.tl-d:after{display:none}
+.tl-nt{color:var(--ink);font-size:13.5px;line-height:1.6;margin-top:1px;overflow-wrap:anywhere}.tl-nt b{font-weight:400;color:var(--muted)}.tl-by{color:var(--muted)}
+.tl-chs{display:flex;flex-wrap:wrap;gap:2px 28px;margin-top:2px}
+.tl-ch{display:inline-flex;align-items:baseline;flex-wrap:wrap;gap:0 7px;max-width:100%;font-size:13.5px;line-height:1.6}
+.tl-ch span,.tl-ch s{color:var(--muted);text-decoration:none}.tl-ch i{font-style:normal;color:var(--ink);overflow-wrap:anywhere}.tl-ch i.n{color:var(--forest);font-weight:600}
+@media(max-width:640px){.tl-ls li:not(.tl-d){grid-template-columns:1fr;gap:0}.tl-chs{flex-direction:column}}
+[data-tlgo]{cursor:pointer}.tl-b[data-tlgo]:hover .tl-h1 b{text-decoration:underline;text-underline-offset:3px}.tl-ch[data-tlgo]:hover span{text-decoration:underline;text-underline-offset:3px}
+/* ช่องที่เพิ่งกดมาจากประวัติ (23/12): กะพริบเขียวเข้มครั้งเดียว 2 วิ แล้วเหลือสีเขียวจางค้างไว้ จนกดรายการอื่นหรือออกจากเอกสาร · ไม่ติดไปตอนพิมพ์ */
+@keyframes tlhit{0%{box-shadow:inset 0 0 0 200px rgba(20,83,45,0)}18%,60%{box-shadow:inset 0 0 0 200px #14532D}}
+@keyframes tlhitx{18%,60%{color:#fff}78%{color:#18241C}}
+@media screen{td.tlhit{box-shadow:inset 0 0 0 200px rgba(20,83,45,.2);animation:tlhit 2s ease-in-out,tlhitx 2s ease-in-out}td.tlhit *{animation:tlhitx 2s ease-in-out}
+td.tlhit.one{outline:2px solid #14532D;outline-offset:-1px;position:relative;z-index:2}}
+@media (prefers-reduced-motion:reduce){td.tlhit,td.tlhit *{animation:none}}
 .tl-old{display:inline-block;font-size:11px;color:var(--muted);background:var(--sunken);border-radius:6px;padding:1px 6px;margin-left:4px}
 @media print{.dtl{display:none}}
-/* แถบประวัติการแก้ไขใต้แถว (rowHistMark) */
-table.xl tr.rh-row td{overflow:visible !important;padding:0 !important;background:#FFF8EC !important;border:1px solid #E7C98F !important;text-align:left;height:auto}
-.rh-in{position:sticky;left:0;box-sizing:border-box;font:14px/1.5 "Plex Thai",system-ui,sans-serif;color:var(--ink);white-space:normal}
-.rh-s{display:flex;align-items:center;gap:8px;padding:7px 12px}
-.rh-i{color:#A86A12;display:grid}.rh-t{flex:1;color:#7A4E0C}.rh-fn{color:var(--muted);margin-left:2px}.rh-t s,.rh-c s{color:var(--muted)}.rh-t strong,.rh-c strong{color:#1E6B34;font-weight:700}
-.rh-mu{color:var(--muted)}
-.rh-tg{border:0;background:none;color:#7A4E0C;font:600 13px "Plex Thai",sans-serif;cursor:pointer;padding:2px 4px;white-space:nowrap}
-.rh-b{display:none;border-top:1px solid #EED9B0;background:#fff;padding:10px 14px 10px 38px}.rh-in.open .rh-b{display:block}
-.rh-b ol{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-.rh-b li{position:relative;padding-left:4px}.rh-b li:before{content:'';position:absolute;left:-18px;top:7px;width:9px;height:9px;border-radius:50%;background:#D39A2C}
-.rh-b li{font-size:13px;line-height:1.55}.rh-h{color:var(--muted)}.rh-h b{color:var(--ink);font-weight:600}.rh-w{color:var(--ink)}
-.rh-cs{display:grid;grid-template-columns:max-content 1fr;gap:1px 14px;margin-top:3px}.rh-k{color:var(--muted)}.rh-cs s{color:var(--muted)}.rh-cs strong{color:#1E6B34;font-weight:700}
-.rh-f{margin-top:8px;padding-top:7px;border-top:1px solid var(--line-soft);font-size:13px;color:var(--muted)}
-@media print{tr.rh-row{display:none}}
-/* 22/12 ผู้ใช้สั่ง: ตัวหนังสือในแถบประวัติใช้แบบเดียวกับในเอกสาร · ฟอนต์เดียวกับตาราง 14pt สีดำ ไม่หนา */
-table.xl .rh-in,table.xl .rh-in .rh-tg,table.xl .rh-b li{font-family:"Angsana New","AngsanaUPC","Browallia New","Plex Thai",serif;font-size:14pt;line-height:1.25;font-weight:400;color:#000}
-table.xl .rh-in .rh-t,table.xl .rh-in .rh-fn,table.xl .rh-in .rh-mu,table.xl .rh-in .rh-h,table.xl .rh-in .rh-k,table.xl .rh-in .rh-f,table.xl .rh-in .rh-w,table.xl .rh-in s{color:#000}
 /* แท็บ + ตารางประวัติการส่งรับกะ */
 .hhtabs{display:inline-flex;gap:4px;padding:4px;margin-bottom:16px;border-radius:14px;background:#E9EDE4;max-width:100%}
 .hhtabs button{border:0;background:none;min-height:44px;padding:0 20px;border-radius:11px;font:600 15px "Plex Thai",sans-serif;color:var(--muted);cursor:pointer}
@@ -185,12 +172,35 @@ table.xl .rh-in .rh-t,table.xl .rh-in .rh-fn,table.xl .rh-in .rh-mu,table.xl .rh
 .hpt tbody td{display:flex;flex-direction:column;align-items:center;justify-content:center;height:auto;min-height:56px;padding:6px}.hpt td.hpd{grid-column:1/-1;flex-direction:row;justify-content:flex-start;gap:8px;width:auto;min-height:40px;padding:0 14px;background:#F4F7F1}
 .hpt .hpl{display:flex;font-size:13.5px;color:var(--muted)}.hpt .hpe{grid-column:2/-1}.hpt tbody td{height:auto}.hpt tbody td.hps{grid-column:2/-1;align-items:stretch;padding:0}.hpt tbody td.hpe{align-items:center}.hdc,.hpt button.hdc{min-height:60px;gap:8px;padding:8px 6px 8px 10px}.hdi{width:26px;height:26px}}
 @media (max-width:640px){.hhtabs{display:flex}.hhtabs button{flex:1;padding:0 8px;font-size:14px}}
-table.xl .rh-in s{text-decoration:none}   /* 22/12 ผู้ใช้สั่ง: ค่าเดิมไม่ขีดทับ · ลูกศรบอกเดิม → ใหม่ */
-table.xl .rh-in strong,table.xl .rh-in b{color:#000;font-weight:400}
-table.xl .rh-in .rh-tg{display:grid;place-items:center;width:36px;height:30px;padding:0;border-radius:8px}table.xl .rh-in .rh-tg:hover{background:#F3E6CB}
-.rh-cv{width:8px;height:8px;border-right:1.8px solid #000;border-bottom:1.8px solid #000;transform:translateY(-2px) rotate(45deg);transition:transform .15s}.rh-in.open .rh-cv{transform:translateY(2px) rotate(-135deg)}
-@media (prefers-reduced-motion:reduce){.rh-cv{transition:none}}
-table.xl .rh-in .rh-f{font-size:14pt}
 .dlate{display:inline-block;padding:1px 8px;border-radius:6px;background:#FFF3B0;color:#6b4e00}
 table.xl tbody td:last-child{white-space:normal;text-align:left;line-height:1.35}
 .nav a.adhide{display:none !important}
+/* 23/12: ไม่มีงานค้าง (ส่งกะ) · แถวแท็บ + สลับพนักงาน/หัวหน้างาน ในประวัติ */
+.f19 .hai.hnop{margin:12px 16px 0;padding:8px 6px;font-size:14.5px;color:var(--ink)}
+.hhtop{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px}.hhtop .hhtabs{margin-bottom:0}
+@media (max-width:640px){.hhtop .hhtabs{width:100%}}
+.hpt .hdx em{font-style:normal;color:var(--muted)}
+/* 23/12: ตรวจส่งกะ (handover-check.js) */
+.hnb.ret{border-color:#F3C5C0;background:#fff}.hnb.ret .hni2{background:#FDECEA;color:#B42318}.hnb.ret b{color:#B42318}.hnb.ret small{overflow-wrap:anywhere}
+.hgate .hgs{margin:14px 0 0;font-size:15px;color:var(--ink)}.hgate .rcbt:empty{display:none}
+.hhtabs .hcn{font-style:normal;display:inline-block;min-width:20px;margin-left:6px;padding:0 6px;border-radius:99px;background:#B42318;color:#fff;font-size:12.5px;line-height:20px;text-align:center}
+.hck{padding:0;overflow:hidden}.hck h3{margin:0;padding:18px 20px;font-size:17px;font-weight:600}.hck h3 small{margin-left:10px;font-size:14px;font-weight:400;color:var(--muted)}.hck0{margin:0;padding:40px;text-align:center;border-top:1px solid var(--line-soft)}
+.hckw{overflow-x:auto}.hck table{width:100%;border-collapse:collapse;font-size:15px}.hck th{padding:10px 20px;text-align:left;font-size:13.5px;font-weight:500;color:var(--muted);border-block:1px solid var(--line-soft);white-space:nowrap}.hck td{padding:12px 20px;border-bottom:1px solid var(--line-soft);white-space:nowrap}.hck tr:last-child td{border-bottom:0}
+.hck td.hcnt{white-space:normal;min-width:180px;overflow-wrap:anywhere}.hck .hcs.miss,.hck .hcs.ret{color:#B42318}.hck .hcs.wait{color:var(--warn)}.hck .hca{text-align:right}.hck .hca .btn{min-width:120px;justify-content:center}
+.btn.hcng{color:#B42318;border-color:#F3B4B4;background:#fff}.hcact{display:block !important}.hcact label{display:block;font-weight:600}.hcact textarea{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-weight:400;resize:vertical}.hcact .hcb{display:flex;justify-content:flex-end;gap:10px;margin-top:12px}
+@media (max-width:640px){.hck thead{display:none}.hck tr{display:block;padding:12px 16px;border-bottom:1px solid var(--line-soft)}.hck td{display:block;padding:2px 0;border:0}.hck td.hcnt{min-width:0}.hck .hca{text-align:left;margin-top:8px}.hck .hca .btn{width:100%}.hhtabs button{line-height:1.25}}
+@media(max-width:760px){.f19 .hact .hst{flex:1 1 100%}.f19 .hact .hlb,.f19 .hact .hsend{flex:1 1 100%;width:100%;padding:0 10px;text-align:center}}
+.f19 .fh h2 small{margin-left:10px;font-size:14.5px;font-weight:400;color:var(--muted);white-space:nowrap}
+/* 23/12: ผลการส่งกะย้อนหลัง = พื้นขาว 3 ช่อง สถานะ / ส่งเมื่อ / เหตุผล */
+.hlate .hlday{flex:none;display:flex;align-items:center;gap:10px}
+.hlinf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 24px;margin:0;padding:14px 18px 16px 76px;border-top:1px solid var(--line-soft)}
+.hlinf dt{font-size:13.5px;color:var(--muted)}.hlinf dd{margin:2px 0 0;font-size:15px;color:var(--ink);overflow-wrap:anywhere}
+.hlinf .wait{color:#9A4A06}.hlinf .ok{color:#1F7A3D}.hlinf .ret{color:#B42318}
+@media(max-width:760px){.hlate .hlday{flex:1 1 100%}.hlate .hlday{flex-direction:column;align-items:stretch;gap:4px}.hlate.done .hlh .hlday select{flex:none;width:100%}.hlinf{grid-template-columns:1fr;padding-left:18px}}
+.f19 .hlsub .req,.f19 .hv-syw .req{color:var(--danger)}
+/* กะที่ยังไม่ส่ง */
+.hcmiss{padding:44px 24px;text-align:center}.hcmiss h3{margin:0 0 10px;font-size:18px}.hcmiss p{margin:4px 0 0}.hcmiss .btn{display:inline-flex;margin-top:18px}
+
+@media(max-width:640px){.f19 .fh h2 small{display:block;margin-left:0}}
+.hck .hcml{display:none}@media(max-width:640px){.hck td{white-space:normal}.hck .hcml{display:inline;color:var(--muted)}}   /* มือถือไม่มีหัวตาราง: บอกชื่อช่องหน้าเวลา */
+@media(max-width:640px){.hhtabs:has(button:nth-child(4)){display:grid;grid-template-columns:1fr 1fr}}   /* หัวหน้างานมี 4 แท็บ: มือถือเรียง 2 แถว */

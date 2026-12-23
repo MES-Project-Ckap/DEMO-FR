@@ -47,7 +47,7 @@ function sampleDoc(){
 
 let store = load();
 function load(){
-  try { const s = JSON.parse(ls.get(KEY)); if (s && s.docs){ s.settings = Object.assign(structuredClone(DEFAULT_SETTINGS), s.settings); s.hand = s.hand || {}; s.user = s.user || 'op1'; return s; } } catch(e){}
+  try { const s = JSON.parse(String(ls.get(KEY)).replace(/ออฟฟิศ(?= · | เดโม \d)|(?<="|แอดมิน \()ออฟฟิศ(?="|\))|(?<=ก่อนส่ง|WIP1 ให้)ออฟฟิศ/g, 'พนักงานสำนักงาน'));   /* 23/12 เปลี่ยนคำเรียกตำแหน่ง: ข้อมูลที่บันทึกไว้ก่อนหน้าใช้คำเดิม */ if (s && s.docs){ s.settings = Object.assign(structuredClone(DEFAULT_SETTINGS), s.settings); s.hand = s.hand || {}; s.user = s.user || 'op1'; return s; } } catch(e){}
   return { docs:{ [SAMPLE_DATE]: sampleDoc() }, settings: structuredClone(DEFAULT_SETTINGS), user:'op1',
     hand:{ [SAMPLE_DATE+'|A']: { by:'สมชาย ใจดี', at:`${SAMPLE_DATE}T16:02:00`, note:'14:00 %DS T104 ต่ำ (26.40) แจ้ง QC แล้ว · 15:00 หยุดเดินเครื่องล้างไลน์ ไม่ได้บันทึก' } } };
 }
@@ -64,7 +64,7 @@ const ROLES = [
 const USERS = [ {id:'op1',name:'สมชาย ใจดี',role:'พนักงาน',r:'op',sh:'A'}, {id:'op2',name:'วิไล รักงาน',role:'พนักงาน',r:'op',sh:'B'}, {id:'op3',name:'ณัฐพล มั่นคง',role:'พนักงาน',r:'op',sh:'C'},
   {id:'sh1',name:'ประเสริฐ ตั้งใจ',role:'หัวหน้ากะ',r:'sh'}, {id:'sh2',name:'กมลชนก ศรีสุข',role:'หัวหน้ากะ',r:'sh'},
   {id:'hd1',name:'อรุณี วงศ์ใหญ่',role:'หัวหน้าแผนก',r:'hd'},
-  {id:'qc1',name:'พิมพ์ชนก แก้วใส',role:'QC',r:'qc'}, {id:'qc2',name:'ธีรวัฒน์ บุญมา',role:'QC',r:'qc'},
+  {id:'qc1',name:'พิมพ์ชนก แก้วใส',role:'QC',r:'qc',sh:'A'}, {id:'qc2',name:'ธีรวัฒน์ บุญมา',role:'QC',r:'qc',sh:'B'}, {id:'qc3',name:'ศิริพร ทองดี',role:'QC',r:'qc',sh:'C'},
   {id:'qm1',name:'วรรณา ศักดิ์ดี',role:'หัวหน้าแผนก QC',r:'qm'} ];
 const DEMO_PIN = '1234';
 const myRole = () => ROLES.find(r=>r.id===me().r) || ROLES[0];

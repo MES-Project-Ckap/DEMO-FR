@@ -96,3 +96,16 @@ table.gx.ghd{font-size:15pt}table.gx.ghd td{border:0;height:31px}table.gx.ghd td
 #admPop .fmovem td.fib,#admPop .fmovem th.fib{box-shadow:inset 4px 0 0 #2F6FD0 !important}#admPop .fmovem td.fia,#admPop .fmovem th.fia{box-shadow:inset -4px 0 0 #2F6FD0 !important}
 /* ฟอร์มที่แก้แล้ว: ซ่อนคอลัมน์ลายเซ็นตามตัวคอลัมน์ (head.js ซ่อนตามลำดับที่ 44–45) */
 .page table.xl.fl.fl col{visibility:visible}.page table.xl.fl.fl col.cx{visibility:collapse}
+/* อัปโหลดฟอร์มจาก Excel (24/12) */
+[data-adfadd]{display:inline-flex;align-items:center;gap:8px}
+#admPop .admf .updrop{align-items:center;gap:4px;padding:22px 16px;margin-bottom:14px;border:1.5px dashed var(--line);border-radius:14px;background:#fff;cursor:pointer;text-align:center;position:relative}
+#admPop .updrop:hover,#admPop .updrop.on{border-color:var(--green);background:#F7FBF2}#admPop .updrop:focus-within{outline:2px solid #1D5634;outline-offset:2px}
+#admPop .updrop input{position:absolute;inset:0;opacity:0;pointer-events:none}#admPop .updrop svg{width:26px;height:26px;fill:none;stroke:var(--green);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#admPop .updrop b{font-size:15px;font-weight:500;color:var(--ink);overflow-wrap:anywhere}#admPop .updrop small{font-size:13px}
+#admPop [data-upgo]:disabled{opacity:.45;cursor:default}
+table.gx .gimg{display:block;margin:0 auto;max-width:100%;max-height:70px}
+#admPop .admf .two input{width:100%;min-width:0;box-sizing:border-box}@media(max-width:560px){#admPop #upMore .two{grid-template-columns:minmax(0,1fr);gap:0}}
+/* ปุ่มแก้ไข / ลบ ในหน้าต่างดูฟอร์ม */
+#admPop .fact{display:inline-flex;align-items:center;gap:8px}#admPop .fact svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}#admPop .fact.del{color:var(--danger)}
+@media(max-width:640px){#admPop .ft:has(.fact){flex-wrap:wrap}#admPop .ft:has(.fact)>div{display:none}#admPop .ft:has(.fact) .btn{flex:1 1 40%;justify-content:center}}
+table.gx .gimg.full{width:100%;max-height:none}

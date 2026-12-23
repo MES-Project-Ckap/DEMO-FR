@@ -18,7 +18,7 @@ function demoFill(date, hours, qc){
   hours.forEach(h=>{
     if (hasData(doc.rows[h])) return;
     const i = HOURS.indexOf(h), r = structuredClone(hasData(src[h]) ? src[h] : src[srcH[i % srcH.length]]);
-    delete r.reviewer; delete r._edits; delete r._qcBy; delete r._qcAt;
+    delete r.reviewer; Object.keys(r).forEach(k=>{ if (k[0]==='_') delete r[k]; });   /* เอาแต่ค่า ไม่เอาสถานะตรวจ/ตีกลับ/ประวัติของใบตัวอย่างติดมา */
     const sid = shiftOf(h).id, u = sid==='A' ? USERS[i % 2] : sid==='B' ? USERS[1] : USERS[2];
     const mm = String(2 + (i % 6)).padStart(2, '0');
     r.recorder = u.name; r._by = u.id; r.runStart = h.slice(0,2)+':'+mm; r.runEnd = slotEnd(h);
@@ -64,4 +64,5 @@ document.addEventListener('click', e=>{
 seedHandDemo(); seedHandDemoV2(); seedHandHist(); seedQcToday(); clearBatchST();
 initExt();
 seedHandHist('sh');
+if (store.handClrV!==1){ store.handClrV = 1; handClearToday(); }   /* 23/12 ผู้ใช้สั่ง: เริ่มจากวันนี้ยังไม่มีการส่งรับกะ (ทำครั้งเดียว) */
 seedHistDemo();   /* หลัง head.js ใส่เอกสารตัวอย่างวันก่อนแล้ว */

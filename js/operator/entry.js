@@ -12,6 +12,7 @@ const FORM = [
     { label:'%DS T245', fields:[ {k:'ds245',label:'%DS T245',unit:'%',req:1}, {k:'sg245',label:'Sg.',calc:1}, {k:'tds103',label:'TDS',calc:1} ] },
     { label:'pH', fields:[ {k:'phsv',label:'pHSV',req:1}, {k:'phsp',label:'pHsp',req:1}, {k:'phBatch',label:'batch',type:'text'} ] },
     { label:'Decision dosing', fields:[ {k:'naoh',label:'NaOH',calc:1}, {k:'hcl',label:'HCl',calc:1} ] },
+    { label:'ปริมาณที่เติม', fields:[ {k:'naohL',label:'NaOH',unit:'ลิตร'}, {k:'hclL',label:'HCl',unit:'ลิตร'} ] },   /* ไม่มีคอลัมน์ในใบ WIP1 (ไม่อยู่ใน FIELDS) · ไปออกที่รายงาน WIP 1 */
     { label:'QC / Flow', fields:[ {k:'phqc',label:'pHQC',qc:1}, {k:'phdif',label:'∆QC-SP',calc:1}, {k:'flow103',label:'Flow',unit:'m³/hr',req:1} ] },
   ] },
   { no:2, short:'เอนไซม์', guide:'เลือกยี่ห้อเอนไซม์ · จดระดับถังก่อนและหลังเติม', rows:[
@@ -40,6 +41,8 @@ const CARRY = ['material','phsp','flow103','brand','k','flow104','target'];
    คอลัมน์ที่เพิ่ม → ขั้นตอน "ข้อมูลเพิ่มเติม" (ก่อนลงชื่อ) ค่าเก็บที่ rows[h]['x_'+รหัสคอลัมน์] และแสดงในคอลัมน์นั้นของเอกสาร */
 const xCols = () => ((formLayout() || {}).cols || []).filter(c=>c && c.k);
 /* ชื่อคอลัมน์ที่เพิ่ม: ยังเป็นชื่อเริ่มต้น "คอลัมน์ใหม่ N" แต่ตั้งคำอธิบายไว้ → ใช้คำอธิบายเป็นชื่อ (หัวกระดาษ + หน้ากรอก) */
+/* ช่องที่ไม่อยู่ใน FIELDS แต่ต้องเทียบค่าเดิม/ค่าใหม่ในประวัติ: คอลัมน์ที่เพิ่ม + ลิตร NaOH/HCl */
+const xKeys = () => [...xCols().map(c=>'x_'+c.k), 'naohL', 'hclL'];
 const xDef = c => !c || !String(c.name || '').trim() || /^คอลัมน์ใหม่\s*\d*$/.test(String(c.name).trim());
 const xName = c => (xDef(c) && c && c.hint ? c.hint : (c && c.name) || 'คอลัมน์ใหม่').replace(/\s*\n\s*/g, ' ');
 const xHint = k => { if (!String(k).startsWith('x_')) return ''; const c = xCols().find(c=>'x_'+c.k===k); return c && c.hint && !xDef(c) ? c.hint : ''; };   /* คำอธิบายที่ออฟฟิศตั้ง */
@@ -62,7 +65,7 @@ function EF(){
   if (xc.length){ const at = out.findIndex(s=>s.rows.some(r=>r.fields.some(f=>f.k==='recorder' || f.k==='remark')));
     const gs = []; xc.forEach(c=>{ const g = (c.grp || '').trim() || 'ช่องที่เพิ่ม'; let r = gs.find(x=>x.label===g); if (!r) gs.push(r = { label:g, fields:[] });
       r.fields.push({ k:'x_'+c.k, label:xName(c), type:'text', x:1, ph:xDef(c) ? '' : (c.hint || '') }); });   /* หัวข้อ (col.grp) เดียวกัน = กลุ่มเดียวกัน */
-    out.splice(at < 0 ? out.length : at, 0, { short:'ข้อมูลเพิ่มเติม', guide:'ช่องที่ออฟฟิศเพิ่มในฟอร์ม · กรอกถ้ามี', rows:gs }); }
+    out.splice(at < 0 ? out.length : at, 0, { short:'ข้อมูลเพิ่มเติม', guide:'ช่องที่พนักงานสำนักงานเพิ่มในฟอร์ม · กรอกถ้ามี', rows:gs }); }
   return out.map((s, i)=>({ ...s, no:i+1 }));
 }
 const reqK = () => { const v = new Set(EF().flatMap(s=>s.rows.flatMap(r=>r.fields)).filter(f=>f.req).map(f=>f.k)); return REQ.filter(k=>v.has(k)); };
@@ -143,6 +146,7 @@ function errOf(k, r){
   if ((k==='m1e' || k==='m2e') && n(k)!=null){ const st = n(k==='m1e'?'m1s':'m2s'); if (st!=null && n(k) < st) return `ต้องไม่น้อยกว่าค่าเริ่มต้น (${fmtN(st,3)})`; }
   if ((k==='ds245' || k==='ds104') && n(k)!=null && (n(k)<19 || n(k)>41)) return 'ค่า %DS ต้องอยู่ระหว่าง 19–41';
   if ((k==='phsv' || k==='phsp') && n(k)!=null && (n(k)<0 || n(k)>14)) return 'ค่า pH ต้องอยู่ระหว่าง 0–14';
+  if ((k==='naohL' || k==='hclL') && n(k)!=null && n(k) < 0) return 'จำนวนลิตรต้องไม่ติดลบ';
   if (k==='aaAfter' && n('aaAfter')!=null && n('aaBefore')!=null && n('aaAfter') > n('aaBefore')) return 'ระดับหลังเติมต้องไม่มากกว่าก่อนเติม';
   return '';
 }
@@ -267,6 +271,7 @@ function demoEntryFill(){
   Object.assign(draft, { runStart: hour.slice(0,2)+':02', material: draft.material || S().materials[0], 
     ds245: r.ds245, phsv: r.phsv, phsp: r.phsp || S().phspStd, flow103: r.flow103 || '15',
     brand: br.name, k: br.k, lvl104: r.lvl104, flow104: r.flow104 || '15', target: draft.target || r.target || 'Others', recStatus: 'Normal' });
+  draft.naohL = V('naoh', draft)==='Open' ? '1.50' : ''; draft.hclL = V('hcl', draft)==='Open' ? '1.00' : '';   /* ลิตรสมมติ */
   if (blank('m1s')) draft.m1s = r.m1s; draft.m1e = (num(draft.m1s) + dif(r.m1s, r.m1e)).toFixed(3);
   if (blank('m2s')) draft.m2s = r.m2s; draft.m2e = (num(draft.m2s) + dif(r.m2s, r.m2e)).toFixed(3);
   if (blank('aaBefore')) draft.aaBefore = r.aaBefore; draft.aaAfter = String(num(draft.aaBefore) - dif(r.aaAfter, r.aaBefore));
@@ -303,7 +308,9 @@ function renderEntry(){
       <div class="hxr">${late ? `<button type="button" class="hxb" data-hrnow>กลับชั่วโมงปัจจุบัน (${cur.hour})</button>` : ''}<span>${esc(shiftOf(hour).name)} · วันผลิต ${fmtDate(date)}</span>
       <div class="hxd" id="hrDd"><button type="button" class="hxs" data-hhdd aria-haspopup="listbox" aria-expanded="false" aria-label="เลือกชั่วโมง ตอนนี้ ${hour}–${slotEnd(hour)}">เลือกชั่วโมง<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
         <div class="hxl" role="listbox" aria-label="เลือกชั่วโมง" hidden>${[...SHIFTS].reverse().map(x=>{ const hs = x.hours.filter(h=>pdHours.includes(h)).reverse(); return hs.length ? `<small>${esc(x.name)}</small>${hs.map(hOpt).join('')}` : ''; }).join('')}</div></div></div></div></div>`;
-  if (wipOff()){ $('#formArea').innerHTML = `${head}<div class="card entoff" role="status"><h3>ฟอร์ม WIP1 ปิดใช้งานอยู่</h3><p>บันทึกหรือแก้ไขข้อมูลไม่ได้จนกว่าออฟฟิศจะเปิดใช้งานอีกครั้ง · ดูเอกสารเดิมได้ตามปกติ</p></div>`; renderToday(); renderShiftBar(); return; }
+  if (wipOff()){ $('#formArea').innerHTML = `${head}<div class="card entoff" role="status"><h3>ฟอร์ม WIP1 ปิดใช้งานอยู่</h3><p>บันทึกหรือแก้ไขข้อมูลไม่ได้จนกว่าพนักงานสำนักงานจะเปิดใช้งานอีกครั้ง · ดูเอกสารเดิมได้ตามปกติ</p></div>`; renderToday(); renderShiftBar(); return; }
+  { const gk = !saved && !editing && date===cur.date && shiftOf(hour)===shiftOf(cur.hour) && handGate();   /* 23/12: ยังไม่ได้รับกะ = ยังกรอกของกะนี้ไม่ได้ · กรอกย้อนหลังของกะก่อนและแก้แถวที่ตีกลับได้ตามเดิม */
+    if (gk){ $('#formArea').innerHTML = head + handGateCard(gk, 1); renderToday(); renderShiftBar(); return; } }
   if (saved && !editing){ $('#formArea').innerHTML = head + donePanel(date, hour, saved); renderToday(); renderShiftBar(); return; }
   const edS = isEditSaved();
   const lateBox = late || edS ? `<div class="latebox" id="lateBox">

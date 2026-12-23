@@ -1,0 +1,40 @@
+/* ฟอร์มรายงาน WIP 1 (js/paper/report.js) · A4 แนวนอน พื้นขาว */
+.rpg{width:1062px;background:#fff;color:#000;font-family:"Angsana New","AngsanaUPC","Browallia New","Plex Thai",serif;font-size:17px;line-height:1;box-sizing:border-box}
+.ar .arpg:has(.rpg){padding:30px}
+:is(#print,.rpg) table.rp{border-collapse:collapse;table-layout:fixed;width:100%;font:inherit;border:2px solid #000}
+:is(#print,.rpg) table.rp :is(th,td){height:21px;padding:0 2px;border:1.5px solid #000;text-align:center;vertical-align:middle;white-space:nowrap;background:#fff;color:#000;font-family:"Angsana New","AngsanaUPC","Browallia New","Plex Thai",serif;font-size:17px;font-weight:400;line-height:1;letter-spacing:0}
+:is(#print,.rpg) table.rp th{font-weight:700}
+:is(#print,.rpg) table.rp tr.rp-t :is(th,td){height:25px}
+:is(#print,.rpg) table.rp .rp-nb{border-bottom:0}
+:is(#print,.rpg) table.rp .rp-nt{border-top:0}
+:is(#print,.rpg) table.rp td.rp-lg{padding:0}
+.rpg td.rp-lg img{height:44px;width:auto;display:block;margin:0 auto}
+:is(#print,.rpg) table.rp tr.rp-mm td:first-child{color:#E00000;font-weight:700}
+:is(#print,.rpg) table.rp tbody td{border-width:1px;border-top-style:dotted;border-bottom-style:dotted;white-space:normal;overflow-wrap:anywhere}
+.rpg .rpf{display:flex;justify-content:space-between;gap:40px;padding-top:12px}
+.rpg .rpf .rp-rem{width:52%;display:grid;grid-template-columns:62px 1fr;row-gap:6px}
+.rpg .rpf .rp-rem i{border-bottom:1px dotted #000;height:18px;grid-column:2}
+.rpg .rpf .rp-sg{display:grid;grid-template-columns:auto 230px auto;column-gap:8px;align-items:end;align-content:end}
+.rpg .rpf .rp-sg .rp-ln{border-bottom:1px solid #000;height:40px;display:flex;align-items:flex-end;justify-content:center}
+.rpg .rpf .rp-sg img{max-height:38px;max-width:100%}
+.rpg .rpf .rp-sg small{grid-column:2;text-align:center;font-size:15px;padding-top:2px}
+@page rp{size:A4 landscape;margin:8mm}
+@media print{.rpg{page:rp;break-after:page;width:100%}.rpg:last-child{break-after:auto}}
+/* หน้าต่างพิมพ์ในแอป (js/paper/print.js) */
+#prtPop{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;background:#E9ECE6}#prtPop.hide{display:none}
+html:has(body.prt-on),body.prt-on{overflow:hidden}body.prt-on .app{overflow:clip}
+.prt-bar{display:flex;align-items:center;gap:12px 16px;flex-wrap:wrap;padding:12px 20px;background:#fff;border-bottom:1px solid var(--line)}
+.prt-t{flex:1;min-width:180px;display:flex;flex-direction:column;line-height:1.4}.prt-t b{font-size:17px;font-weight:600;color:var(--ink)}.prt-t span{font-size:13.5px;color:var(--muted)}
+.prt-act{display:flex;flex-wrap:wrap;gap:8px}.prt-act .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px}
+.prt-nt{padding:9px 20px;background:#FFF8E1;color:#6b4e00;font-size:14px}
+.prt-box{flex:1;min-height:0;overflow:auto;padding:22px}
+.prt-box .arpg{width:max-content;margin:0 auto 20px;padding:28px;background:#fff;color:#000;box-shadow:0 2px 12px rgba(0,0,0,.12)}
+.prt-shot{position:absolute;left:-100000px;top:0;width:max-content;background:#fff;color:#000}
+:is(.prt-box,.prt-shot) .qx-paper{width:1620px;margin:0;padding:0;border:0;border-radius:0}
+:is(.prt-box,.prt-shot) .qx-wrap{overflow:visible;max-height:none}:is(.prt-box,.prt-shot) table.qx :is(th,td){position:static!important}
+@media (max-width:640px){.prt-act{width:100%}.prt-act .btn{flex:1;justify-content:center;padding:0 10px}.prt-box{padding:12px}}
+@media print{body>*:not(#print){display:none!important}html:has(body.prt-on),body.prt-on{overflow:visible}
+  #print .prd{page:rp;break-after:avoid;break-inside:avoid}#print .prd *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+@media print{#print .prd :is(th,td){border:1px solid #DDE3D9}}
+.prt-b{display:inline-flex;align-items:center;justify-content:center;gap:8px}.ar .arph .grp .prt-s{display:inline-flex;align-items:center;gap:6px}.prt-s svg{width:16px;height:16px}
+

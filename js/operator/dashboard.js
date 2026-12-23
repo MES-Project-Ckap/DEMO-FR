@@ -28,7 +28,7 @@ function renderHomeOp(){
 
   /* 1) ตอนนี้ต้องทำ: เลือกเรื่องสำคัญที่สุดเรื่องเดียว */
   let a;
-  if (ph && !ph.recvBy) a = { t:'warn', i:'⇄', k:'ตอนนี้ต้องทำ', b:`รับกะจาก${p.sh.name}`, s:`ส่งโดย ${ph.by} · อ่านหมายเหตุแล้วกดรับกะ`, btn:`<button class="btn primary big" data-ho="recv|${p.date}|${p.sh.id}">ดูและรับกะ ›</button>` };
+  if (ph && !ph.recvBy && hcOk(ph)) a = { t:'warn', i:'⇄', k:'ตอนนี้ต้องทำ', b:`รับกะจาก${p.sh.name}`, s:`ส่งโดย ${ph.by} · อ่านหมายเหตุแล้วกดรับกะ`, btn:`<button class="btn primary big" data-ho="recv|${p.date}|${p.sh.id}">ดูและรับกะ ›</button>` };
   else if (!saved) a = { t:'warn', i:'✎', k:'ตอนนี้ต้องทำ', b:`บันทึกชั่วโมง ${hour}–${slotEnd(hour)}`, s:`เหลือเวลา ${minsLeft()} นาที`, btn:`<button class="btn primary big" data-go2="entry">บันทึกเลย ›</button>` };
   else if (lastHour && !ho) a = { t:'info', i:'⇆', k:'ตอนนี้ต้องทำ', b:'ส่งกะให้กะถัดไป', s:`กะจบเวลา ${end} น.`, btn:`<button class="btn primary big" data-ho="send|${today}|${cs.id}">ส่งกะ ›</button>` };
   else a = { t:'ok', i:'✓', k:'เรียบร้อย', b:`บันทึกชั่วโมง ${hour}–${slotEnd(hour)} แล้ว`, s:`แก้ไขได้ตลอดวัน`, btn:`<button class="btn big" data-go2="entry">ดู / แก้ไข</button>` };

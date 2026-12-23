@@ -74,20 +74,20 @@
     sh:     x => `<span class="chip warn">${ico('pen')} รอตรวจ ${x.pend.length} แถว</span>`,
     send:   () => `<span class="chip lock">${ico('pen')} ตรวจครบ รอส่ง</span>`,
     ret:    x => `<span class="chip danger">« ตีกลับ ${x.ret.length} แถว</span>`,
-    of:     () => `<span class="chip lock">${ico('send')} รอสำนักงานตรวจ</span>`,
+    of:     () => `<span class="chip lock">${ico('send')} รอพนักงานสำนักงานตรวจ</span>`,
     hd:     () => `<span class="chip hv-purple">${ico('sign')} รอหัวหน้าแผนกตรวจ</span>`,
     signed: () => `<span class="chip ok">${ico('ok')} ตรวจแล้ว (จบ)</span>`,
   };
   /* สถานะใบ (มุมขวาบนของหัวเอกสาร) · ไม่มีไอคอน */
   function stBig(x){
-    const m = { sh:['w', `รอตรวจ ${x.pend.length} แถว`], send:['b', 'ตรวจครบ รอส่ง'], ret:['r', `ตีกลับ ${x.ret.length} แถว`], of:['b', 'รอสำนักงานตรวจ'], hd:['p', 'รอหัวหน้าแผนก'], signed:['g', 'เสร็จสมบูรณ์'] }[x.s] || ['', ''];
+    const m = { sh:['w', `รอตรวจ ${x.pend.length} แถว`], send:['b', 'ตรวจครบ รอส่ง'], ret:['r', `ตีกลับ ${x.ret.length} แถว`], of:['b', 'รอพนักงานสำนักงานตรวจ'], hd:['p', 'รอหัวหน้าแผนก'], signed:['g', 'เสร็จสมบูรณ์'] }[x.s] || ['', ''];
     return m[1] ? `<span class="hv-stbig ${m[0]}">${m[1]}</span>` : '';
   }
   /* สถานะใต้รหัสฟอร์ม · ข้อความสีอย่างเดียว ไม่มีกรอบ */
   function stTxt(x){
     if (x.s==='hd' && role()==='hd') return '<div class="hv-sttxt p">รอตรวจ</div>';
     { const w = waitOp(x).length; if (w && (x.s==='sh' || x.s==='ret')) return `<div class="hv-sttxt w">${x.pend.length > w ? `รอตรวจ ${x.pend.length-w} แถว` : 'รอพนักงานแก้'}</div><div class="hv-stsub">${x.pend.length > w ? `รอพนักงานแก้ ${w} แถว` : `${w} แถว`}</div>`; }
-    const m = { sh:['w', `รอตรวจ ${x.pend.length} แถว`], send:['b', 'ตรวจครบ รอส่ง'], ret:['r', `ตีกลับ ${x.ret.length} แถว`], of:['b', 'รอสำนักงานตรวจ'], hd:['p', 'รอหัวหน้าแผนก'], signed:['g', 'เสร็จสมบูรณ์'] }[x.s] || ['', ''];
+    const m = { sh:['w', `รอตรวจ ${x.pend.length} แถว`], send:['b', 'ตรวจครบ รอส่ง'], ret:['r', `ตีกลับ ${x.ret.length} แถว`], of:['b', 'รอพนักงานสำนักงานตรวจ'], hd:['p', 'รอหัวหน้าแผนก'], signed:['g', 'เสร็จสมบูรณ์'] }[x.s] || ['', ''];
     return m[1] ? `<div class="hv-sttxt ${m[0]}">${m[1]}</div>` : '';
   }
   function ico(n){
@@ -197,10 +197,6 @@
       table.xl td.hv-sigc{padding:0 2px}
       .hv-sig{font-family:"Sriracha",cursive;font-size:17px;color:#0E2A6B;white-space:nowrap}
       table.xl tr.hv-retr td{background:#FFF4F4!important}
-      table.xl tr.hv-note td{text-align:left;font:13.5px "Plex Thai",sans-serif;padding:6px 12px;height:auto;border-color:#E9C9A8;background:#FFF6EC;color:#7A4A12;white-space:normal}
-      table.xl tr.hv-note.r td{background:#FFF0F0;color:#B42318;border-color:#F0C0C0}
-      table.xl tr.hv-note .more{margin-left:10px;cursor:pointer;text-decoration:underline}
-      table.xl tr.hv-note ul{margin:6px 0 0;padding-left:20px}
       .hv-signs{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;padding:46px 30px 10px;text-align:center;font-size:14px}
       .hv-signs div{border-top:1px solid #000;padding-top:6px;min-height:20px;position:relative}
       .hv-signs .hv-sig{position:absolute;left:0;right:0;top:-36px;font-size:22px}
@@ -267,9 +263,6 @@
       .hv-fields .kv span{font-size:12px;color:var(--muted)}.hv-fields .kv b{font-family:"Plex Mono",monospace;font-size:15px;overflow-wrap:anywhere}
       .hv-fields .kv.bad{background:#FDECEC}.hv-fields .kv.bad b{color:var(--danger)}.hv-fields .kv em{font-style:normal;font-size:11.5px;color:var(--danger)}
       #hvPop .ft .grow{flex:1}
-      table.xl tr.hv-note td{padding:0;height:auto}
-      table.xl tr.hv-note .in{position:sticky;left:0;display:inline-block;max-width:900px;padding:6px 12px}
-      table.xl tr.hv-note.y td{background:#FFF8E1;color:#7A5200}
       html.hv-head .nav a[data-go="entry"],html.hv-head .nav a[data-go="dash"]{display:none!important}
       html.hv-sh .nav a[data-go="biz"]{display:none!important}
       html.hv-nop header.top .clock,html.hv-nop header.top .demo-tag{display:none!important}
@@ -371,7 +364,6 @@
       /* หน้าเอกสารของหัวหน้า: ใบขาวทั้งหมด · แถวที่ตรวจแล้วเทาอ่อน · ช่องที่แก้ไขเหลือง · ค่าเกินเกณฑ์แดง */
       #hvPaper table.xl tr:not(.hv-note) td:not(.bad):not(.hv-edc){background:#fff!important}
       #hvPaper table.xl tr.hv-rok:not(.hv-note) td:not(.bad):not(.hv-edc){background:#EEF0ED!important}
-      #hvPaper table.xl tr.rh-row td:not(.bad):not(.hv-edc){background:#FFF8EC!important}
       .hv-tap{font:12px "Plex Thai",sans-serif;color:#2F6FD0;white-space:nowrap}
       /* หัวหน้างาน: หน้าตรวจทานแบบหน้าพนักงาน */
       .hv-now{gap:16px}
@@ -425,8 +417,6 @@
       .hv-dch .f{grid-column:1 / -1;font-weight:600;margin-bottom:2px}.hv-dch .l{color:var(--muted)}.hv-dch .o{color:#5B6157}.hv-dch b{font-weight:600;color:var(--forest)}
       .hv-dhist .t{color:var(--muted)}.hv-dhist b.r{color:#C53030}.hv-dhist .n{font-size:13px;color:#5B6157;margin-top:3px}.hv-dhist li.hl{background:#FFFBE6}
       @media (max-width:760px){.hv-dhist li{grid-template-columns:1fr;gap:2px}.hv-dcnt{border:0;padding:0;text-align:left}.hv-steps>s{display:none}.hv-rban{flex-direction:column;align-items:stretch}}
-      table.xl tr.hv-note.e .in{display:block;width:min(1060px,calc(100vw - 340px));max-width:none;padding:0}@media (max-width:900px){table.xl tr.hv-note.e .in{width:calc(100vw - 130px)}}
-      table.xl tr.hv-note.e td{background:#fff;border-color:#E3C9A6;color:var(--ink);padding:0}
       .hv-eb{font:14px "Plex Thai",sans-serif;text-align:left}.hv-ebh{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:8px 14px;background:#FFF6EC;cursor:pointer;color:#7A4A12}
       .hv-ebh svg{width:16px;height:16px}.hv-ebh s,.hv-ebb s{color:#8A8F86}.hv-ebh b,.hv-ebb b{color:var(--forest)}.hv-ebh .grow{flex:1}.hv-ebh .t{font-weight:600;white-space:nowrap}.hv-ebh .c{display:none}.hv-eb.on .hv-ebh .o{display:none}.hv-eb.on .hv-ebh .c{display:inline}
       .hv-ebb{display:none;padding:4px 14px 0}.hv-eb.on .hv-ebb{display:block}
@@ -512,8 +502,6 @@
       .hv-ednew.bad{border-color:var(--danger);background:#FFF5F4}
       .hv-ednew.bad textarea{border-color:var(--danger)}
       .hv-ednew.bad .hv-edwarn{display:block}
-      .dtl li.hl{background:#FFFBE6;border-radius:6px}
-      @media (max-width:640px){:is(#v-review,#v-sign) .qcbar .qct{min-width:0;flex:1 1 100%}}
       /* หน้าต่างแถวแบบเดียวกับหน้าตรวจสอบของพนักงาน (23/12) */
       #hvPop .box.hv-rv{width:min(880px,100%)}
       #hvPop .hv-rv .hd{padding:20px 24px 12px;border-bottom:1px solid var(--line-soft)}#hvPop .hv-rv .hd h3{margin:0;font-size:20px}#hvPop .hv-rv .hd p{margin:4px 0 0;font-size:13.5px}#hvPop .hv-rv .bd{padding:14px 24px 18px;background:#F6F8F4}
@@ -544,9 +532,9 @@
   const backSh = x => x.s==='ret' || (x.s==='sh' && waitOp(x).length > 0);
   const backHd = x => !!(x.sg && x.sg.st==='ret') && x.s!=='hd' && x.s!=='signed';
   function retInfo(x, vid){   /* → { c:สี, t:ข้อความสถานะ, at, by, why } */
-    if (vid==='sign') return { c:x.s==='of' ? 'b' : 'r', t:({ of:'แก้แล้ว รอสำนักงานตรวจ', send:'แก้แล้ว รอหัวหน้างานส่ง' })[x.s] || 'รอหัวหน้างานแก้', at:x.sg.at, by:x.sg.by, why:x.sg.reason };
+    if (vid==='sign') return { c:x.s==='of' ? 'b' : 'r', t:({ of:'แก้แล้ว รอพนักงานสำนักงานตรวจ', send:'แก้แล้ว รอหัวหน้างานส่ง' })[x.s] || 'รอหัวหน้างานแก้', at:x.sg.at, by:x.sg.by, why:x.sg.reason };
     const up = x.ret.length > 0 && !waitOp(x).length, hs = up ? x.ret : waitOp(x), r = x.rows[hs[0]][up ? '_ret' : '_retSh'], u = USERS.find(y=>y.name===r.by);
-    return { c:up ? 'r' : 'w', t:up ? `${u && u.r==='hd' ? 'หัวหน้าแผนก' : 'สำนักงาน'}ตีกลับ ${hs.length} แถว` : `รอพนักงานแก้ ${hs.length} แถว`, at:r.at, by:r.by, why:r.reason };
+    return { c:up ? 'r' : 'w', t:up ? `${u && u.r==='hd' ? 'หัวหน้าแผนก' : 'พนักงานสำนักงาน'}ตีกลับ` : 'รอพนักงานแก้', at:r.at, by:r.by, why:r.reason };
   }
   /* การ์ดรายการ (21/12): ทั้งหมด · รอตรวจ · ตรวจแล้ว (บอกขั้นถัดไป) · ประวัติ (เหตุการณ์ ส่ง/แก้ไข/ตีกลับ/เสร็จสมบูรณ์) */
   const TILES = {
@@ -573,12 +561,10 @@
     const wf = ((store.adm && store.adm.forms) || []).find(f=>f.id==='wip1') || {}, fName = wf.name || 'WIP1 '+DOCF.name;   /* ชื่อฟอร์มเดียวกับหน้าออฟฟิศ */
     const S0 = st[vid], tiles = TILES[vid], tile = tiles.find(t=>t.id===S0.tab) || tiles[0], docs = allDocs(), today = curSlot().date;
     const itemsOf = t => t.hist ? histEvents() : docs.filter(t.f), all = itemsOf(tile), isH = !!tile.hist, isRet = tile.id==='ret';
-    const mode = S0.mode || 'day', cust = mode==='custom', keyOf = d => mode==='month' ? d.slice(0,7) : mode==='year' ? d.slice(0,4) : d;
-    const keys = cust ? [] : [...new Set(all.map(x=>keyOf(x.date)))].sort().reverse(); if (S0.pick && !keys.includes(S0.pick)) S0.pick = '';
-    const plbl = k => mode==='month' ? monLabel(k) : mode==='year' ? 'ปี '+k : fmtDate(k)+(k===today ? ' (วันนี้)' : '');
-    const inRange = x => cust ? (!S0.from || x.date>=S0.from) && (!S0.to || x.date<=S0.to) : (!S0.pick || keyOf(x.date)===S0.pick);
-    const q = S0.q.trim().toLowerCase(), txt = x => [DOCF.code, DOCF.name, 'WIP1', x.date, fmtDate(x.date), ...(isH ? [x.st, x.d, x.by, x.note, ...(x.ch||[]).map(c=>c.f+' '+c.from+' '+c.to)] : [])].join(' ').toLowerCase();
-    const list = all.filter(inRange).filter(x=>!q || txt(x).includes(q));
+    /* ช่องค้นหา + ปฏิทิน แบบเดียวกันทั้งระบบ (js/core/day-picker.js · 23/12): pick = วัน / เดือน / ช่วงวันที่ · พิมพ์ค้นหา = หาทุกวัน */
+    const q = S0.q.trim(), pick = S0.pick || '', words = x => [DOCF.code, DOCF.name, fName, 'WIP1', ...(isH ? [x.st, x.d, x.by, x.note, ...(x.ch||[]).map(c=>c.f+' '+c.from+' '+c.to)] : [])].map(v=>v || '');
+    const list = all.filter(x=>pickHit(x.date, pick, q) && qHit(q, x.date, words(x)));
+    DPX['sh-'+vid] = () => { Object.assign(S0, { q:'', pick:'', page:0 }); render(vid)(el); };
     const pages = Math.max(1, Math.ceil(list.length/10)); S0.page = Math.min(S0.page, pages-1);
     const view = list.slice(S0.page*10, S0.page*10+10);
     const ic = (d, w=1.8) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
@@ -586,30 +572,28 @@
     const when = a => { const d = a ? new Date(a) : null; return d && !isNaN(d) ? [fmtDate(ymd(d)), d.toTimeString().slice(0,5)] : ['–', '–']; };
     const none = `<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">${all.length ? 'ไม่พบเอกสารในช่วงที่เลือก' : LS_NONE[tile.id]}</td></tr>`;
     const CL = { w:'todo', b:'sent', p:'sent', r:'ret', g:'done' };
-    const stOf = x => { if (isRet){ const r = retInfo(x, vid); return { c:r.c, t:r.t, sub:'เหตุผล: '+(r.why || '–'), at:r.at, by:r.by }; }
+    /* ช่องสถานะมีแค่สถานะ ไม่มีเหตุผล/จำนวนแถวที่ตีกลับ (ผู้ใช้สั่ง 23/12 · ดูได้ตอนเปิดใบ) */
+    const stOf = x => { if (isRet){ const r = retInfo(x, vid); return { c:r.c, t:r.t, at:r.at, by:r.by }; }
       if (vid==='sign') return { ...(x.s==='signed' ? { c:'g', t:'เสร็จสมบูรณ์' } : { c:'w', t:'รอตรวจ' }), at:x.snd && x.snd.at, by:x.snd && x.snd.by };
       const w = waitOp(x).length, s = summarize(x.date), at = x.date < today ? s.last : '';
       if (tile.id==='done') return { c:'b', t:'รอส่งให้พนักงานสำนักงาน', at };
-      if (w) return x.pend.length > w ? { c:'w', t:`รอตรวจ ${x.pend.length-w} แถว`, sub:`รอพนักงานแก้ ${w} แถว`, at } : { c:'w', t:`รอพนักงานแก้ ${w} แถว`, at };
-      return x.s==='ret' ? { c:'r', t:`ตีกลับ ${x.ret.length} แถว`, at } : { c:'w', t:`รอตรวจ ${x.pend.length} แถว`, at }; };
+      if (w) return x.pend.length > w ? { c:'w', t:`รอตรวจ ${x.pend.length-w} แถว`, at } : { c:'w', t:'รอพนักงานแก้', at };
+      return x.s==='ret' ? { c:'r', t:'ตีกลับ', at } : { c:'w', t:`รอตรวจ ${x.pend.length} แถว`, at }; };
     const two = (a, b) => `${a}${b ? `<small>${b}</small>` : ''}`;
-    const table = isH ? `<table class="hyt"><colgroup><col style="width:116px"><col style="width:20%"><col style="width:108px"><col style="width:15%"><col><col style="width:112px"><col style="width:64px"></colgroup>
-        <thead><tr><th class="hyd">วันที่</th><th>รหัส/ชื่อฟอร์ม</th><th>ประเภท</th><th>ผู้ทำ</th><th>หมายเหตุ</th><th>เมื่อ</th><th class="hygo">เปิด</th></tr></thead><tbody>
-        ${view.map(x=>{ const a = when(x.at), fwd = String(x.st).startsWith('ส่งให้'), nt = fwd ? esc(x.st) : x.st==='แก้ไข' || x.st==='ตีกลับ' ? esc(x.d || '') : '';   /* ส่งให้ใคร → อยู่ช่องหมายเหตุ */
-          return `<tr class="hyr" data-hopen="${x.date}" data-hev="${esc(x.at)}"><td class="hyd">${fmtDate(x.date)}</td><td class="hyc" title="${esc(fName)}">${two(esc(DOCF.code), esc(fName))}</td>
-          <td class="hys sh ${CL[x.c] || (x.c==='y' ? 'todo' : 'sent')}">${fwd ? 'ส่งต่อ' : esc(x.st)}</td><td class="hyw">${two(esc(x.by || '–'), esc(x.rl || ''))}</td><td class="hyn">${nt || x.note ? two(nt || esc(x.note), nt && x.note && x.note!==x.d ? esc(x.note) : '') : '–'}</td><td class="hyw hyat">${two(a[0], a[1])}</td><td class="hygo">${open}</td></tr>`; }).join('') || none.replace('class="muted"', 'class="hyx"')}</tbody></table>`
-      : `<table class="tb htb"><thead><tr><th>วันที่</th><th>รหัส/ชื่อฟอร์ม</th><th>บันทึก</th><th>เกินเกณฑ์</th><th>สถานะ / ขั้น</th><th>${isRet ? 'ตีกลับเมื่อ' : 'ส่งเมื่อ'}</th><th>เวลา</th><th style="text-align:right">เปิด</th></tr></thead><tbody>
+    /* 23/12: ประวัติใช้ 8 คอลัมน์แบบหน้าพนักงาน · ช่องสถานะมีแค่สถานะ · ใครทำ / หมายเหตุ ดูในประวัติเอกสารตอนเปิดใบ */
+    const table = isH ? `<table class="tb htb"><thead><tr><th>วันที่</th><th>รหัส/ชื่อฟอร์ม</th><th>บันทึก</th><th>เกินเกณฑ์</th><th>สถานะ / ขั้น</th><th>ส่งเมื่อ</th><th>เวลา</th><th style="text-align:right">เปิด</th></tr></thead><tbody>
+        ${view.map(x=>{ const a = when(x.at), dt = summarize(x.date);
+          return `<tr class="hrow" data-hopen="${x.date}" data-hev="${esc(x.at)}"><td>${fmtDate(x.date)}</td><td class="hwrap">${two(esc(DOCF.code), esc(fName))}</td><td>${dt.filled}/24</td><td>${dt.warnHours || '–'}</td>
+          <td><span class="hst ${CL[x.c] || (x.c==='y' ? 'todo' : 'sent')}">${esc(x.st)}</span></td><td>${a[0]}</td><td>${a[1]}</td><td><div class="dact">${open}</div></td></tr>`; }).join('') || none}</tbody></table>`
+      : `<table class="tb htb"><thead><tr><th>วันที่</th><th>รหัส/ชื่อฟอร์ม</th><th>บันทึก</th><th>เกินเกณฑ์</th><th>สถานะ / ขั้น</th><th>ส่งเมื่อ</th><th>เวลา</th><th style="text-align:right">เปิด</th></tr></thead><tbody>
         ${view.map(x=>{ const s = stOf(x), a = when(s.at), m = missAll(x.date);
           return `<tr class="hrow" data-hopen="${x.date}"><td>${fmtDate(x.date)}</td><td class="hwrap">${two(esc(DOCF.code), esc(fName))}</td><td${m.length ? ` title="ยังไม่กรอก ${m.length} ชม. · ${m.join(', ')}"` : ''}>${x.hs.length}/24</td><td>${summarize(x.date).warnHours || '–'}</td>
-          <td><span class="hst ${CL[s.c]}">${s.t}</span>${s.sub ? `<small class="shsub">${esc(s.sub)}</small>` : ''}</td><td${s.by ? ` title="โดย ${esc(s.by)}"` : ''}>${a[0]}</td><td>${a[1]}</td><td><div class="dact">${open}</div></td></tr>`; }).join('') || none}</tbody></table>`;
+          <td><span class="hst ${CL[s.c]}">${s.t}</span></td><td${s.by ? ` title="โดย ${esc(s.by)}"` : ''}>${a[0]}</td><td>${a[1]}</td><td><div class="dact">${open}</div></td></tr>`; }).join('') || none}</tbody></table>`;
     el.innerHTML = `<div class="hstats">${tiles.map(t=>`<button type="button" class="hstat ${t.id===tile.id?'on':''}" data-htab="${t.id}"><span class="t">${ic(SH_IC[t.id])}${t.t}</span><b>${itemsOf(t).length}<span>${t.hist ? 'รายการ' : 'ใบ'}</span></b></button>`).join('')}</div>
       <div class="card hpanel">
         <div class="htools">
-          <label class="dsearch">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input id="hvQ" type="search" value="${esc(S0.q)}" placeholder="ค้นหาวันที่ เช่น 2026/10/01" aria-label="ค้นหาเอกสาร"></label>
-          <div class="seg">${[['day','รายวัน'],['month','รายเดือน'],['year','รายปี'],['custom','กำหนดเอง']].map(([k,t])=>`<button type="button" class="${k===mode?'on':''}" data-shmode="${k}">${t}</button>`).join('')}</div>
-          ${cust ? `<div class="hrange"><input type="date" id="shFrom" value="${S0.from || ''}" max="${S0.to || today}" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="shTo" value="${S0.to || ''}" min="${S0.from || ''}" max="${today}" aria-label="ถึงวันที่"></div>`
-            : `<select id="shPick" aria-label="เลือกช่วงเวลา"><option value="">${{ day:'ทุกวัน', month:'ทุกเดือน', year:'ทุกปี' }[mode]}</option>${keys.map(k=>`<option value="${k}" ${k===S0.pick?'selected':''}>${plbl(k)}</option>`).join('')}</select>`}
-          <button type="button" class="btn hreload" data-hreload title="โหลดข้อมูลล่าสุด" aria-label="โหลดข้อมูลล่าสุด">${ic('<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>', 2)}</button>
+          <label class="dsearch">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input id="hvQ" type="search" value="${esc(S0.q)}" placeholder="ค้นหาวันที่ ชื่อฟอร์ม หรือรหัสฟอร์ม" aria-label="ค้นหาเอกสาร"></label>
+          ${dayBox('shPick-'+vid, pick, [...new Set(all.map(x=>x.date))], today)}${clrBtn('sh-'+vid, q, pick)}
         </div>
         <div class="tbwrap">${table}</div>
         <div class="hfoot"><span class="muted">หน้า ${S0.page+1} / ${pages}</span><div class="grow"></div><button type="button" class="btn" data-hpg="-1" ${S0.page?'':'disabled'}>ก่อนหน้า</button><button type="button" class="btn" data-hpg="1" ${S0.page<pages-1?'':'disabled'}>ถัดไป</button></div>
@@ -625,7 +609,7 @@
       ${shTop(date, x, vid)}
       <div class="hv-paper">
         <div class="paperwrap xlwrap" id="hvPaper">${xlTable(date)}</div>
-        <div class="sumbox">${summaryText(date)}</div>
+        <div class="sumbox">${summaryHtml(date)}</div>
       </div>`;
     shHev(el, st[vid].hev);
     decorate(el.querySelector('#hvPaper'), x, true);   /* ทุกบทบาทกดดูแถวได้ · แก้ได้เฉพาะหัวหน้างาน */
@@ -642,7 +626,7 @@
   function edMarkAll(root, date){ const rows = rowsOf(date); root.querySelectorAll('tbody tr[data-h]').forEach(tr=>edMark(tr, rows[tr.dataset.h])); }
   /* แต่งกระดาษ: ลายเซ็นช่องผู้ทบทวน · แถวรอตรวจทาน · แถวตีกลับ · ประวัติการแก้ */
   function decorate(paper, x, clickable){
-    const ri = FIELDS.findIndex(f=>f.k==='reviewer'), N = FIELDS.length;
+    const ri = FIELDS.findIndex(f=>f.k==='reviewer');
     paper.querySelectorAll('tbody tr[data-h]').forEach(tr=>{
       const h = tr.dataset.h, r = x.rows[h]; if (!hasData(r)) return;
       edMark(tr, r);
@@ -650,14 +634,9 @@
       if (td){ if (rvd(r)){ td.classList.add('hv-sigc'); td.innerHTML = `<span class="hv-sig">${esc(r.reviewer)}</span>`; } else { td.innerHTML = ''; td.classList.add('hv-pend'); } }
       tr.classList.add(rvd(r) ? 'hv-rok' : 'hv-rpend');
       if (clickable){ tr.classList.add('hv-click'); tr.dataset.hrow2 = h; }
-      const notes = [];
-      if (r._ret) notes.push(['r', `« หัวหน้าแผนกตีกลับ (${esc(r._ret.by)} · ${tfmt(r._ret.at)}): “${esc(r._ret.reason)}”`]);
-      if (r._retSh) notes.push([opFixed(r)?'y':'r', `« ตีกลับให้พนักงาน (${esc(r._retSh.by)} · ${tfmt(r._retSh.at)}): “${esc(r._retSh.reason)}” · ${opFixed(r)?'<b>พนักงานแก้แล้ว รอตรวจทาน</b>':'รอพนักงานแก้'}`]);
+      /* ข้อความตีกลับใต้แถวเอาออก 23/12 (ผู้ใช้สั่ง): ดูที่ประวัติเอกสาร กดรายการแล้วเลื่อนมาที่ช่องนั้น */
       if (r._ret || (r._retSh && !opFixed(r))) tr.classList.add('hv-retr');
-      let after = tr;
-      for (const [c, t] of notes){ const n = document.createElement('tr'); n.className = 'hv-note ' + c; n.innerHTML = `<td colspan="${N}"><div class="in">${t}</div></td>`; after.after(n); after = n; }
     });
-    if (typeof rowHistMark==='function') rowHistMark(paper, x.date);   /* แถบประวัติใต้แถวที่ถูกแก้ แบบเดียวกับออฟฟิศ (23/12 · หัวหน้างาน + หัวหน้าแผนก) */
   }
 
 
@@ -899,7 +878,7 @@
     const x = info(date);
     openPop(`${head(date, 'ยืนยันตรวจใบนี้?', 'หลังกดตรวจ ใบนี้ถือว่าจบ')}
       <div class="bd"><div class="hv-sum"><span>แถวในใบ</span><b>${x.hs.length} แถว</b><span>ค่าเกินเกณฑ์</span><div>${x.warns.length?`<span class="w">${x.warns.length} ช่อง</span>`:'ไม่มี'}</div>
-        <span>ส่งมาจาก</span><div>${x.snd?`Office · ${tfmt(x.snd.at)}`:'–'}</div></div></div>
+        <span>ส่งมาจาก</span><div>${x.snd?`พนักงานสำนักงาน · ${tfmt(x.snd.at)}`:'–'}</div></div></div>
       <div class="ft"><button class="btn" data-hclose>กลับ</button><div class="grow"></div><button class="btn hv-sign" data-hsignok="${date}">✓ ตรวจ</button></div>`);
   }
   function signOk(date){
@@ -917,37 +896,9 @@
     const id = g.byId || ((typeof USERS!=='undefined' ? USERS : []).find(u=>u.name===g.by)||{}).id, a = (store.hvAcct||{})[id] || {};
     const at = String(g.at||''), dt = /^\d{4}-\d\d-\d\d/.test(at) ? fmtDate(at.slice(0,10)) : at;
     return { name:g.by, at:dt, sig:a.sig || '' }; }
-  function signers(date){ const h = hdSig(date); return [ ['หัวหน้าแผนก', h ? h.name : '', h ? h.at : '', h ? h.sig : ''] ]; }
-  function signLine(date){ return signers(date).map(([t, n, at])=>`${t}: ${n ? `ลงนามแล้ว ${n}` : '................................'}${at?` (${at})`:''}`).join('    '); }
-  let hpBusy = false;
-  async function headPdf(date){
-    if (hpBusy) return; hpBusy = true; toast('กำลังสร้างไฟล์ PDF…');
-    const sg = signers(date).map(([t, n, at, sig])=>`<div><div style="height:86px;display:flex;align-items:flex-end;justify-content:center">${sig ? `<img src="${sig}" style="max-height:82px;max-width:100%">` : ''}</div><div style="border-top:1px solid #000;padding-top:6px">${t}${n ? ` · ${esc(n)}` : ''}</div><div style="font-size:13px;color:#333">${at?'วันที่ '+esc(at):'&nbsp;'}</div></div>`).join('');
-    const host = document.createElement('div'); host.className = 'hv-xw';
-    host.style.cssText = 'position:absolute;left:-100000px;top:0;background:#fff;padding:24px;display:inline-block';
-    host.innerHTML = `${xlTable(date)}<div style="margin-top:10px;border:1px solid #000;padding:8px 12px;font:15px 'Plex Thai';color:#000">${summaryText(date)}</div>
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:60px;margin-top:40px;font:15px 'Plex Thai';text-align:center;color:#000"><div></div><div></div>${sg}</div>`;
-    document.body.appendChild(host);
-    try {
-      await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-      await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-      const cv = await html2canvas(host, { scale:2, backgroundColor:'#fff', useCORS:true });
-      const pdf = new window.jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a3' });
-      const W = 420-16, H = 297-16, sl = Math.floor(cv.width * H / W);
-      for (let y = 0, i = 0; y < cv.height; y += sl, i++){ const c = document.createElement('canvas'); c.width = cv.width; c.height = Math.min(sl, cv.height-y); c.getContext('2d').drawImage(cv, 0, -y); if (i) pdf.addPage(); pdf.addImage(c, 'JPEG', 8, 8, W, c.height * W / cv.width, undefined, 'FAST'); }
-      await saveFile(`WIP1_${DOCF.code}_${date}.pdf`, pdf.output('blob'));
-    } catch(e){ console.error(e); toast('สร้าง PDF ไม่สำเร็จ'); }
-    finally { host.remove(); hpBusy = false; }
-  }
-  function headXlsx(date){
-    const orig = window.summaryText;
-    window.summaryText = d => orig(d) + `<div>${esc(signLine(d))}</div>`;
-    const ws = document.createElement('style'); ws.textContent = 'body>div[style*="-100000px"] table.xl td,body>div[style*="-100000px"] table.xl th{background:#fff!important}body>div[style*="-100000px"] table.xl td,body>div[style*="-100000px"] table.xl th,body>div[style*="-100000px"] table.xl td *,body>div[style*="-100000px"] table.xl th *{color:#000!important}body>div[style*="-100000px"] table.xl tbody td.bad,body>div[style*="-100000px"] table.xl tbody td.bad *{color:#FF0000!important}body>div[style*="-100000px"] table.xl tbody td.ok,body>div[style*="-100000px"] table.xl tbody td.ok *{color:#008000!important}'; document.head.appendChild(ws);
-    /* ตัวอักษรสีบนหัวตาราง (span .xr/.xg) = สีดำในไฟล์ส่งออก · ค่าเกินเกณฑ์ในช่องข้อมูลยังเป็นสีแดง (CSS ด้านบน) */
-    const oX = window.xlTable; window.xlTable = function(){ return String(oX.apply(this, arguments)).replace(/class="x[rg]"/g, 'class="xk"'); };
-    let p; try { p = exportXlsx(date); } finally { window.summaryText = orig; window.xlTable = oX; }
-    Promise.resolve(p).finally(()=>ws.remove());
-  }
+  /* 23/12: ใช้ฟอร์มรายงาน WIP 1 ร่วมกับทุกบทบาท (js/paper/report.js) */
+  const headPdf = date => rpOpen([date], hdSig);
+  const headXlsx = date => rpXlsx(date, hdSig(date));
 
 
   /* =================== หัวหน้างาน: ส่งมอบกะ (F-FR-19 แบบเดียวกับของพนักงาน) ===================
@@ -957,6 +908,7 @@
   const hsw = { real:null };
   const shHandMode = () => { try { return myRole().id==='sh' && view==='hand'; } catch(e){ return false; } };
   function swapOn(){ if (hsw.real) return; hsw.real = store.hand; store.hand = HH(); }
+  window.handOpReal = () => hsw.real || store.hand;   /* 23/12: ชุดส่งกะของพนักงานเสมอ (หน้าประวัติของหัวหน้างาน) */
   function swapOff(){ if (!hsw.real) return; store.hvHand = store.hand; store.hand = hsw.real; hsw.real = null; }
   function swapSync(){ shHandMode() ? swapOn() : swapOff(); }
   /* หัวหน้างานแต่ละคนประจำกะของตัวเอง (เดโม) · ไม่มีข้อมูลตัวอย่างรอไว้ คนแรกเริ่มกรอกเอง */
@@ -990,7 +942,7 @@
     const ho = store.hand[hSel] || {}, f = ho.f19 || {}, sent = !!ho.at;
     const filled = !!(f.proc || (f.p5||[]).some(r=>r.topic) || (f.p1||[]).some(r=>r.t||r.cause||r.fix));
     const dirty = sent ? JSON.stringify(f)!==ho._snap : filled;
-    b.textContent = sent ? 'บันทึกการแก้ไข' : 'ส่งมอบกะ';
+    if (sent) b.textContent = 'บันทึกการแก้ไข';   /* ยังไม่ส่ง: ใช้คำเดียวกับพนักงาน (ส่งกะวันนี้ / ส่งกะย้อนหลัง) */
     b.classList.toggle('hv-idle', !dirty); b.disabled = sent && !dirty;
   }
   function handHooks(){
@@ -1031,7 +983,7 @@
        6) แดชบอร์ด: แตะถัง SAC ดูรายละเอียด (คอม / แท็บเล็ต / มือถือ)
      ===================================================================== */
   const hhm = at => at ? String(at).slice(11,16)+' น.' : '–';
-  const ROLE_TH = { op:'พนักงาน', sh:'หัวหน้างาน', hd:'หัวหน้าแผนก', ad:'ออฟฟิศ', qc:'QC', qh:'หัวหน้า QC', qm:'หัวหน้าแผนก QC' };
+  const ROLE_TH = { op:'พนักงาน', sh:'หัวหน้างาน', hd:'หัวหน้าแผนก', ad:'พนักงานสำนักงาน', qc:'QC', qh:'หัวหน้า QC', qm:'หัวหน้าแผนก QC' };
   const roleOfName = n => { const u = USERS.find(x=>x.name===n); return u ? (ROLE_TH[u.r] || u.role || '') : ''; };
   const fldName = k => { const f = FIELDS.find(x=>x.k===k); if (!f) return k; const g = GROUPS[f.g] ? GROUPS[f.g].replace(/ .*/, '') : ''; return (['m1s','m1e','m2s','m2e','flow103','flow104','ds104','lvl104'].includes(k) && g ? g+' ' : '') + (f.short || k); };
   function dispVal(k, r, h, date){ if (!r) return ''; _date = date; const f = FIELDS.find(x=>x.k===k); try { return f ? String(show(f, r, h) ?? '') : String(r[k] ?? ''); } catch(e){ return String(r[k] ?? ''); } }
@@ -1081,7 +1033,7 @@
     const wt = sh && x ? waitOp(x) : [];
     qcPop(`<div class="hd"><button type="button" class="qcexp" data-qcexp title="ขยายหน้าต่าง">⤢ ขยาย</button><h3>ผลการตรวจสอบเอกสาร ${fmtDate(date)}</h3><span class="muted">ระบบตรวจ ${c.saved.length} ชั่วโมงที่บันทึก · ค่าเกินเกณฑ์ · ช่องที่ยังว่าง · ผล pHQC</span></div>
       <div class="bd">
-        <div class="qcv ${c.ok ? 'ok' : 'warn'}"><span>${c.ok ? '✓' : '!'}</span><div><b>${c.ok ? 'ปกติ · ไม่พบสิ่งผิดปกติ' : 'พบสิ่งที่ผิดปกติ'}</b><small>${c.ok ? 'ค่าทุกชั่วโมงอยู่ในเกณฑ์และกรอกครบ' : `ค่าเกินเกณฑ์ ${c.bad.length} · ช่องว่าง ${c.miss.length} · ยังไม่มี pHQC ${c.noQc.length} ชม. · ยังไม่บันทึก ${c.noSave.length} ชม.`}${nEd ? ` · แก้ไข/ย้อนหลัง ${nEd} รายการ` : ''}</small></div>${(!c.ok || nEd) ? `<button type="button" class="qcall" data-qcall title="ตีกรอบทุกจุดที่ระบบตรวจเจอในเอกสาร แยกสีตามหมวด">${eyeI}แสดงทั้งหมดในเอกสาร</button>` : ''}</div>
+        <div class="qcv ${c.ok ? 'ok' : 'bare'}">${c.ok ? `<span>✓</span><div><b>ปกติ · ไม่พบสิ่งผิดปกติ</b><small>ค่าทุกชั่วโมงอยู่ในเกณฑ์และกรอกครบ${nEd ? ` · แก้ไข/ย้อนหลัง ${nEd} รายการ` : ''}</small></div>` : ''}${(!c.ok || nEd) ? `<button type="button" class="qcall" data-qcall title="ตีกรอบทุกจุดที่ระบบตรวจเจอในเอกสาร แยกสีตามหมวด">${eyeI}แสดงทั้งหมดในเอกสาร</button>` : ''}</div>
         ${wt.length ? `<div class="hv-alert y">รอพนักงานแก้ ${wt.length} แถว (${wt.join(', ')}) · กดตรวจทั้งใบแล้วแถวเหล่านี้ยังไม่ถูกตรวจ</div>` : ''}
         ${grp('ค่าเกินเกณฑ์', 'bad', c.bad)}
         ${grp('ช่องที่ยังไม่กรอก', 'miss', c.miss)}
@@ -1192,10 +1144,10 @@
       shok:['g', x=>`หัวหน้างานตรวจ ${x.hrs.length} แถว`, 'หัวหน้างาน'],
       shret:['r', x=>`หัวหน้างานตีกลับให้พนักงาน ${x.hrs.length} แถว`, 'หัวหน้างาน'],
       qcret:['r', x=>`ตีกลับให้พนักงาน ${x.hrs.length} แถว`, ''],
-      send:['b', ()=>'หัวหน้างานส่งให้ออฟฟิศ', 'หัวหน้างาน'],
-      adok:['g', ()=>'ออฟฟิศตรวจสอบแล้ว', 'ออฟฟิศ'],
-      adret:['r', x=>`ออฟฟิศตีกลับให้${x.to || ''}${(x.hrs||[]).length ? ` ${x.hrs.length} ชม.` : ''}`, 'ออฟฟิศ'],
-      adfwd:['b', ()=>'ออฟฟิศส่งต่อหัวหน้าแผนก', 'ออฟฟิศ'],
+      send:['b', ()=>'หัวหน้างานส่งให้พนักงานสำนักงาน', 'หัวหน้างาน'],
+      adok:['g', ()=>'พนักงานสำนักงานตรวจสอบแล้ว', 'พนักงานสำนักงาน'],
+      adret:['r', x=>`พนักงานสำนักงานตีกลับให้${x.to || ''}${(x.hrs||[]).length ? ` ${x.hrs.length} ชม.` : ''}`, 'พนักงานสำนักงาน'],
+      adfwd:['b', ()=>'พนักงานสำนักงานส่งต่อหัวหน้าแผนก', 'พนักงานสำนักงาน'],
       hdok:['g', ()=>'หัวหน้าแผนกตรวจ (จบใบ)', 'หัวหน้าแผนก'],
       hdret:['r', x=>`หัวหน้าแผนกตีกลับให้หัวหน้างาน${(x.hrs||[]).length ? ` ${x.hrs.length} แถว` : ''}`, 'หัวหน้าแผนก'],
     };
@@ -1223,7 +1175,7 @@
     const out = [], M = { send:'ส่งให้พนักงานสำนักงาน', adfwd:'ส่งให้หัวหน้าแผนก', shret:'ตีกลับ', qcret:'ตีกลับ', hdret:'ตีกลับ', adret:'ตีกลับ', hdok:'เสร็จสมบูรณ์' };
     docDates().forEach(date=>{ if (!info(date)) return;
       flowItems(date).forEach(x=>{ const m = M[x.act]; if (!m) return;
-        const d = x.act==='send' ? 'หัวหน้างานส่งให้พนักงานสำนักงาน' : x.act==='adfwd' ? 'ออฟฟิศส่งต่อให้หัวหน้าแผนก' : x.act==='hdok' ? 'หัวหน้าแผนกตรวจ ใบนี้จบแล้ว' : x.t;
+        const d = x.act==='send' ? 'หัวหน้างานส่งให้พนักงานสำนักงาน' : x.act==='adfwd' ? 'พนักงานสำนักงานส่งต่อให้หัวหน้าแผนก' : x.act==='hdok' ? 'หัวหน้าแผนกตรวจ ใบนี้จบแล้ว' : x.t;
         out.push({ date, at:x.at, st:m, c: m==='ตีกลับ' ? 'r' : m==='เสร็จสมบูรณ์' ? 'g' : 'b', by:x.by, rl:x.rl, d, hrs:x.hrs || [], note:x.note || '' }); });
       const g = new Map(); editItems(date).forEach(e=>{ const k = e.at+'|'+e.h+'|'+e.by; if (!g.has(k)) g.set(k, { ...e, ch:[] }); if (e.type!=='late' && e.type!=='nof') g.get(k).ch.push(e); });
       g.forEach(e=>{ const v = x => x==null ? 'ไม่มีข้อมูลค่าเดิม' : x==='' ? 'ว่าง' : x;
@@ -1248,7 +1200,7 @@
   function logPop(date, hev){
     const L = logItems(date).filter(x=>x.tag!=='บันทึก').reverse();
     const IC = { 'ส่ง':'→', 'ตีกลับ':'↩', 'แก้ไข':'✎', 'ตรวจ':'✓', 'เสร็จสมบูรณ์':'✓' };
-    const verb = x => String(x.t).replace(/^(หัวหน้างาน|หัวหน้าแผนก|ออฟฟิศ|พนักงานสำนักงาน)\s*/, '');
+    const verb = x => String(x.t).replace(/^(หัวหน้างาน|หัวหน้าแผนก|พนักงานสำนักงาน)\s*/, '');
     const days = [...new Set(L.map(x=>String(x.at).slice(0,10)))];
     const item = x => `<li class="${x.c}${hev && x.at===hev ? ' hl' : ''}"><span class="av" aria-hidden="true">${IC[x.tag] || '•'}</span><div class="m">
         <div class="s"><b>${esc(verb(x))}</b><span class="tm">${String(x.at).slice(11,16)}</span></div>
@@ -1266,31 +1218,25 @@
     const out = []; let st = L[0], pv = L[0];
     L.slice(1).concat([null]).forEach(h=>{ if (h && HOURS.indexOf(h)===HOURS.indexOf(pv)+1){ pv = h; return; } out.push(st===pv ? st : `${st}–${pv}`); st = pv = h; });
     return out.join(', '); };
-  /* หัวเอกสารของหัวหน้างาน + หัวหน้าแผนก (vid='sign') = แบบเดียวกับออฟฟิศ (23/12): .dvh + แถบตรวจสอบ .qcbar + ไทม์ไลน์ docTimeline ของไฟล์หลัก · ปุ่มส่งออกยังอยู่ */
+  /* หัวเอกสารของหัวหน้างาน + หัวหน้าแผนก (vid='sign') = แบบเดียวกับออฟฟิศ (23/12): .dvh + ไทม์ไลน์ docTimeline ของไฟล์หลัก (ปุ่มตรวจสอบอยู่ที่หัวเอกสาร ข้างกลุ่มปุ่ม พิมพ์ | PDF | Excel) · ปุ่มส่งออกยังอยู่ */
   function shTop(date, x, vid){
-    const tm = at => at ? ` · ${fmtDate(String(at).slice(0,10))} ${String(at).slice(11,16)} น.` : '';
     const wt = waitOp(x).length, todo = x.pend.length - wt, OK = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 6 9 17l-5-5"/></svg>';
-    const bRet = '<button type="button" class="btn" data-hretopen>ตีกลับ</button>', bChk = t => `<button type="button" class="btn primary" data-hshall>${OK}${t}</button>`;
-    let c = '', t = '', sub = '', b = '';
-    if (x.s==='signed'){ c = 'ok'; t = `✓ หัวหน้าแผนกลงนามแล้ว · ${esc(x.sg.by)}${tm(x.sg.at)}`; }
-    else if (vid==='sign'){
-      if (x.s==='hd'){ t = 'ยังไม่ได้ตรวจสอบ'; sub = 'กด "ตรวจสอบ" ให้ระบบเช็คเอกสาร แล้วกดตรวจสอบสำเร็จ หรือตีกลับพร้อมหมายเหตุ'; b = bChk('ตรวจสอบ').replace('data-hshall', 'data-hsignopen'); }
-      else if (backHd(x)){ c = 'ret'; t = `↩ ตีกลับให้หัวหน้างาน · ${esc(x.sg.by || '–')}${tm(x.sg.at)}`; sub = `<span class="qcrn">หมายเหตุที่ตีกลับ:</span> ${esc(x.sg.reason || '–')} · ${retInfo(x, 'sign').t}`; }
-      else { t = 'ยังไม่ถึงขั้นของคุณ'; sub = { of:'รอสำนักงานตรวจ', send:'รอหัวหน้างานส่ง' }[x.s] || 'รอหัวหน้างานตรวจ'; } }
-    else if (x.ret.length){ const r = x.rows[x.ret[0]]._ret || {}; c = 'ret'; t = `↩ ตีกลับให้หัวหน้างาน ${x.ret.length} แถว${r.by ? ` · ${esc(r.by)}` : ''}${tm(r.at)}`; sub = `<span class="qcrn">หมายเหตุที่ตีกลับ:</span> ${esc(r.reason || '–')}`; b = bChk('แก้ไขการตรวจสอบ'); }
-    else if (todo > 0){ t = 'ยังไม่ได้ตรวจสอบ'; sub = 'กด "ตรวจสอบ" ให้ระบบเช็คเอกสาร แล้วกดตรวจทั้งใบ หรือตีกลับพร้อมหมายเหตุ'; b = bChk('ตรวจสอบ'); }
-    else if (wt){ c = 'ret'; t = `↩ ตีกลับให้พนักงาน ${wt} แถว`; sub = 'รอพนักงานแก้ แล้วใบจะกลับมาให้ตรวจ'; b = x.hs.length > wt ? bRet : ''; }
-    else if (x.s==='send'){ const L = x.hs.map(k=>x.rows[k]).filter(rvd).sort((a, z)=>String(z._rvAt||'').localeCompare(String(a._rvAt||'')))[0]; c = 'ok'; t = `✓ ตรวจสอบแล้ว${L ? ` · ${esc(L.reviewer)}${tm(L._rvAt)}` : ''}`; sub = 'กดส่งให้พนักงานสำนักงานตรวจต่อ';
-      b = bRet + '<button type="button" class="btn primary" data-hsend><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>ส่งให้พนักงานสำนักงาน</button>'; }
-    else { c = 'ok'; t = x.snd ? `✓ ส่งให้พนักงานสำนักงานแล้ว · ${esc(x.snd.by || '–')}${tm(x.snd.at)}` : '✓ ตรวจสอบแล้ว'; }
+    const bRet = '<button type="button" class="btn" data-hretopen>ตีกลับ</button>', bChk = (t, a = 'data-hshall') => `<button type="button" class="btn primary" ${a}>${OK}${t}</button>`;
+    /* 23/12: ปุ่มอยู่ที่หัวเอกสาร (แบบ B) · กรอบขั้นตอนไม่มีคำอธิบาย รายละเอียดอยู่ในประวัติเอกสาร */
+    let act = '';
+    if (x.s==='signed'){}
+    else if (vid==='sign'){ if (x.s==='hd') act = bChk('ตรวจสอบ', 'data-hsignopen'); }
+    else if (x.ret.length) act = bChk('แก้ไขการตรวจสอบ');
+    else if (todo > 0) act = bChk('ตรวจสอบ');
+    else if (wt) act = x.hs.length > wt ? bRet : '';
+    else if (x.s==='send') act = bRet + '<button type="button" class="btn primary" data-hsend><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>ส่งให้พนักงานสำนักงาน</button>';
     return `<div class="dvh"><button type="button" class="dvback" data-hback title="กลับไปรายการเอกสาร" aria-label="กลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
         <div class="dvt"><h2>เอกสารวันผลิต ${fmtDate(date)}</h2><span>${esc(docCode())} · ${esc(docRevTxt())} · WIP1 บันทึกการควบคุม Work in-process 1</span></div><div style="flex:1"></div>
-        <div class="dvex"><button type="button" class="btn" data-pdf="${date}">${AR_SVG('<path d="M6 2.5h8.5L19.5 7.5V20a1.5 1.5 0 0 1-1.5 1.5H6A1.5 1.5 0 0 1 4.5 20V4A1.5 1.5 0 0 1 6 2.5z"/><path d="M14.5 2.5v5h5M8 13h8M8 16.5h5"/>')}ส่งออก PDF</button><button type="button" class="btn" data-xlsx="${date}">${AR_SVG('<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M3.5 9h17M3.5 14.5h17M9.5 9v11.5"/>')}ส่งออก Excel</button></div>
+        ${expBtns(`data-pdf="${date}"`, `data-xlsx="${date}"`)}${act ? `<div class="dvact">${act}</div>` : ''}
         <div class="dvst"><small>บันทึกแล้ว</small><b>${x.hs.length}<i>/24 ชม.</i></b></div></div>
-      <div class="qcbar ${c}"><div class="qct"><span class="qcst ${c}">${t}</span>${sub ? `<small>${sub}</small>` : ''}</div>${b}</div>
       ${docTimeline(date)}`;
   }
-  /* เปิดจากหน้าประวัติ: กางประวัติเอกสารและเน้นรายการนั้น */
+  /* เปิดจากหน้าประวัติ: กางประวัติเอกสารและเลื่อนไปที่รายการนั้น (ไม่มีแถบสี · 23/12 ผู้ใช้สั่ง) */
   function shHev(el, at){ const d = el.querySelector('.dtl details'); if (!d || !at) return; const k = `${fmtDate(String(at).slice(0,10))} ${String(at).slice(11,16)} น.`;
     const li = [...d.querySelectorAll('li')].find(x=>x.querySelector('time')?.textContent===k); if (li){ d.open = true; li.classList.add('hl'); } }
   /* ---------- 3) ส่งกะของหัวหน้างาน: ข้อมูลจากระบบ ---------- */
@@ -1334,10 +1280,10 @@
       let n = 0; card.querySelectorAll('.hlr:not(.hide) .hlno').forEach(e=>e.textContent = ++n);
       const on = new Set(list.filter(r=>r && r.sys).map(r=>r[col(key)]));
       const extra = list.filter(r=>r && r.sys && !L.some(i=>i.t===r[col(key)]));   /* ติ๊กไว้ก่อนแล้ว แต่ข้อมูลเปลี่ยน: ยังโชว์ให้เห็น */
-      if (!L.length && !extra.length) return;
+      if (!L.length && !extra.length) return; const okd = dis || list.some(r=>r && String(r[col(key)]||'').trim());   /* มีรายการแล้ว = ไม่บังคับเขียนมือ */
       const rowsH = [...L.map(i=>i.t), ...extra.map(r=>r[col(key)])].map((t, j)=>`<label class="hv-ck"><input type="checkbox" data-hsys="${key}|${j}" ${on.has(t) ? 'checked' : ''} ${dis ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('');
       const all = [...L.map(i=>i.t), ...extra.map(r=>r[col(key)])];
-      card.querySelector('.hll').insertAdjacentHTML('beforebegin', `<div class="hv-sys" data-k="${key}"><div class="hv-syh"><b>${key==='did' ? 'ระบบดึงจากงานหัวหน้างานกะนี้' : 'ระบบดึงงานที่ยังไม่เสร็จ'}</b><small>ติ๊กเลือกรายการ${key==='did' ? 'ที่ทำ' : 'ที่จะฝากกะถัดไป'}</small><span class="grow"></span>${dis ? '' : `<button type="button" class="hv-sya" data-hsysall="${key}">${all.every(t=>on.has(t)) ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}</button>`}</div>${rowsH}</div><div class="hv-syw">เขียนเพิ่มเอง (ถ้ามี)</div>`);
+      card.querySelector('.hll').insertAdjacentHTML('beforebegin', `<div class="hv-sys" data-k="${key}"><div class="hv-syh"><b>${key==='did' ? 'ระบบดึงจากงานหัวหน้างานกะนี้' : 'ระบบดึงงานที่ยังไม่เสร็จ'}</b><small>ติ๊กเลือกรายการ${key==='did' ? 'ที่ทำ' : 'ที่จะฝากกะถัดไป'}</small><span class="grow"></span>${dis ? '' : `<button type="button" class="hv-sya" data-hsysall="${key}">${all.every(t=>on.has(t)) ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}</button>`}</div>${rowsH}</div><div class="hv-syw">${okd ? '' : 'ติ๊กด้านบน หรือ'}${handOwnLbl(okd)}</div>`);
       const bx = card.querySelector('.hv-sys');
       const apply = picks => { const f = f19Of(hSel), c = col(key);
         f[key] = [...(f[key]||[]).filter(r=>!r.sys && String(r[c]||'').trim()), ...picks.map(t=>({ [c]:t, sys:1 }))];
@@ -1479,10 +1425,8 @@
         st[vid].open = null; render(vid)(el); return window.scrollTo(0,0); }
       if (t.closest('[data-hexp]')) return document.getElementById('hvPaper')?.classList.toggle('big');
       const g = t.closest('[data-hgo]'); if (g){ st[g.dataset.hgo].open = null; return setView(g.dataset.hgo); }
-      const tb = t.closest('[data-htab]'); if (tb){ st[vid].tab = tb.dataset.htab; st[vid].day = 'all'; st[vid].date = ''; st[vid].q = ''; st[vid].page = 0; Object.assign(st[vid], { pick:'', from:'', to:'' }); if (st[vid].mode==='custom') st[vid].mode = 'day';   /* กดการ์ด = โชว์ครบทุกวัน ตรงกับตัวเลขบนการ์ด */ return render(vid)(el); }
-      const sm = t.closest('[data-shmode]'); if (sm){ Object.assign(st[vid], { mode:sm.dataset.shmode, pick:'', page:0 }); return render(vid)(el); }
+      const tb = t.closest('[data-htab]'); if (tb){ st[vid].tab = tb.dataset.htab; st[vid].day = 'all'; st[vid].date = ''; st[vid].q = ''; st[vid].page = 0; st[vid].pick = '';   /* กดการ์ด = โชว์ครบทุกวัน ตรงกับตัวเลขบนการ์ด */ return render(vid)(el); }
       const pg = t.closest('[data-hpg]'); if (pg){ st[vid].page += +pg.dataset.hpg; return render(vid)(el); }
-      if (t.closest('[data-hreload]')){ toast('โหลดล่าสุดแล้ว'); return render(vid)(el); }
       if (t.closest('[data-hsend]')) return sendPop(st[vid].open);
       if (t.closest('[data-hshall]')) return chkOpen(st[vid].open, true);
       if (t.closest('[data-hnote]')) return notePop(st[vid].open);
@@ -1495,7 +1439,7 @@
       const lb = t.closest('[data-hlog]'); if (lb) return logPop(lb.dataset.hlog, '');
       const o = t.closest('[data-hopen]'); if (o){ st[vid].open = o.dataset.hopen; const ev = o.dataset.hev || ''; st[vid].hev = ev; render(vid)(el); window.scrollTo(0,0); if (ev){ const hl = el.querySelector('.hv-dhist li.hl,.dtl li.hl'); if (hl) hl.scrollIntoView({ block:'center' }); } }
     });
-    el.addEventListener('change', e=>{ const k = { shPick:'pick', shFrom:'from', shTo:'to' }[e.target.id]; if (k){ st[vid][k] = e.target.value; st[vid].page = 0; return render(vid)(el); }   /* ช่วงเวลาแบบออฟฟิศ (23/12) */ });
+    el.addEventListener('change', e=>{ if (e.target.id==='shPick-'+vid){ st[vid].pick = e.target.value; st[vid].page = 0; return render(vid)(el); } });
     el.addEventListener('input', e=>{ if (e.target.id==='hvQ'){ st[vid].q = e.target.value; const p = e.target.selectionStart; render(vid)(el); const i = document.getElementById('hvQ'); i.focus(); i.setSelectionRange(p,p); } });
   }
 
@@ -1676,7 +1620,7 @@
     const mine = nav.querySelector(`a[data-go="${isHd()?'sign':'review'}"]`); if (!mine) return;
     const g = t => { const d = document.createElement('div'); d.className = 'grp hv-grp'; d.textContent = t; return d; };
     nav.prepend(mine); nav.prepend(g(isHd()?'งานตรวจและลงนาม':'งานตรวจและส่ง'));
-    const hd2 = !isHd() && nav.querySelector('a[data-go="hand"]'); if (hd2){ const sp = hd2.querySelector('span'); if (sp) sp.textContent = 'ส่งกะ'; } if (hd2) mine.after(hd2);
+    const hd2 = nav.querySelector('a[data-go="hand"]'); if (hd2){ const sp = hd2.querySelector('span'), nm = isHd() ? 'ประวัติการส่งรับกะ' : 'ส่งกะ'; if (sp && sp.textContent!==nm) sp.textContent = nm; } if (hd2) mine.after(hd2);
     const fm = !isHd() && nav.querySelector('a[data-go="forms"]:not(.hide)');
     if (fm){ const gb = g('งานบันทึก'); mine.after(gb); gb.after(fm); fm.after(g('ภาพรวม')); }
     else (hd2 || mine).after(g('ภาพรวม'));
@@ -1775,12 +1719,12 @@
     const R = id => ROLES.find(r=>r.id===id);
     if (R('sh')) R('sh').views = typeof renderHand==='function' ? ['review','hand','sum'] : ['review','sum'];
     if (R('sh') && typeof renderHand==='function') R('sh').start = 'hand';   /* หัวหน้างานทุกกะ: เข้าระบบแล้วเจอหน้าส่งกะก่อนเสมอ (21/12) */
-    if (R('hd')) R('hd').views = ['sign','sum'];
+    if (R('hd')) R('hd').views = typeof renderHand==='function' ? ['sign','hand','sum'] : ['sign','sum'];   /* 23/12: hand = ดูประวัติการส่งรับกะอย่างเดียว */
     /* เรียกตำแหน่งหัวหน้ากะว่า "หัวหน้างาน" ทั้งระบบ */
     if (R('sh')) R('sh').name = 'หัวหน้างาน'; USERS.forEach(u=>{ if (u.role==='หัว'+'หน้ากะ') u.role = 'หัวหน้างาน'; });
     if (R('qc')){ R('qc').views = R('qc').views.filter(v=>v!=='settings' && v!=='sum'); }   /* QC: ไม่มีแดชบอร์ด (สรุปผล) */
-    if (!R('ad')) ROLES.push({ id:'ad', name:'แอดมิน (ออฟฟิศ)', desc:'ดูแดชบอร์ด · เอกสาร · ตั้งค่าเกณฑ์ควบคุม', views:['sum','dash','settings'], start:'sum', icon:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>' });
-    [['ad1','ออฟฟิศ เดโม 1'],['ad2','ออฟฟิศ เดโม 2'],['ad3','ออฟฟิศ เดโม 3']].forEach(([id,name])=>{ if (!USERS.some(u=>u.id===id)) USERS.push({ id, name, role:'แอดมิน (ออฟฟิศ)', r:'ad' }); });
+    if (!R('ad')) ROLES.push({ id:'ad', name:'แอดมิน (พนักงานสำนักงาน)', desc:'ดูแดชบอร์ด · เอกสาร · ตั้งค่าเกณฑ์ควบคุม', views:['sum','dash','settings'], start:'sum', icon:'<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M8 9h8M8 13h8M8 17h5"/>' });
+    [['ad1','พนักงานสำนักงาน เดโม 1'],['ad2','พนักงานสำนักงาน เดโม 2'],['ad3','พนักงานสำนักงาน เดโม 3']].forEach(([id,name])=>{ if (!USERS.some(u=>u.id===id)) USERS.push({ id, name, role:'แอดมิน (พนักงานสำนักงาน)', r:'ad' }); });
     /* หัวหน้างานประจำกะ (เดโม) เพื่อส่งมอบ/รับกะกันได้ครบ 3 กะ */
     if (!USERS.some(u=>u.id==='sh3')) USERS.splice(USERS.findIndex(u=>u.id==='sh2')+1, 0, { id:'sh3', name:'ธนากร ขยันดี', role:'หัวหน้างาน', r:'sh' });
     [['sh1','A'],['sh2','B'],['sh3','C']].forEach(([id, sh])=>{ const u = USERS.find(x=>x.id===id); if (u && !u.sh) u.sh = sh; });
@@ -1884,7 +1828,7 @@
       return `<tr><td><b>${esc(sh.name)}</b> <span class="muted mono">${shRange(sh)}</span></td><td>${hs.length}/8</td><td>${st.miss.length ? `<span class="hv-mlist">${st.miss.join(', ')}</span>` : '–'}</td><td>${who.map(esc).join(', ')||'–'}</td>
         <td class="mono">${hs.length?fx(a,2):'–'}</td><td class="mono">${hs.length?fx(b,2):'–'}</td><td class="mono">${y==null?'–':fx(y,1)+'%'}</td>
         <td>${hs.length?st.issues.length:'–'}</td>
-        <td>${ho&&ho.at?`${esc(ho.by)}${ho.recvBy?` → ${esc(ho.recvBy)}`:' · <span class="muted">รอรับกะ</span>'}`:'<span class="muted">ยังไม่ส่งกะ</span>'}</td>
+        <td>${ho&&ho.at?`${esc(ho.by)}${ho.recvBy?` → ${esc(ho.recvBy)}`:` · <span class="muted">${typeof hcTx==='function' ? hcTx(ho) : 'รอรับกะ'}</span>`}`:'<span class="muted">ยังไม่ส่งกะ</span>'}</td>
         <td>${hs.length?`${rv}/${hs.length}`:'–'}</td></tr>`; }).join('')}</tbody></table>`;
     /* 1) วัตถุดิบ → ผลผลิต · %Yield = ผลผลิต ÷ วัตถุดิบ */
     const C = (t, val, unit, sub='') => `<div class="hv-k"><div class="t">${t}</div><b>${val}<small>${unit}</small></b>${sub?`<em>${sub}</em>`:''}</div>`;
@@ -1928,7 +1872,7 @@
       if (vd && yl!=null && (yl > YIELD.max || yl < YIELD.min) && yl >= YIELD.target){ vd.className = 'verdict y';
         vd.querySelector('b').textContent = `%Yield ${fx(yl,1)}% อยู่นอกช่วงปกติ ${YIELD.min}–${YIELD.max}% · ต้องตรวจสอบ`;
         vd.querySelector('span').textContent = `ผลิตออกมากกว่าที่รับเข้า ควรตรวจมิเตอร์ / %DS · pH หลุด ${sm0.phqc} ครั้ง · %DS หลุด ${sm0.ds245+sm0.ds104} ครั้ง`; }
-      const bar = v.querySelector('.sumbar'); if (bar && !bar.querySelector('[data-hdpdf]')) bar.insertAdjacentHTML('beforeend', '<button class="btn hv-expb" data-hdpdf>ส่งออก PDF</button>');
+      const bar = v.querySelector('.sumbar'); if (bar && !bar.querySelector('[data-hdpdf]')) bar.insertAdjacentHTML('beforeend', prtBtn('data-hdpdf') + '<button class="btn hv-expb" data-hdpdf>ส่งออก PDF</button>');
       const h2 = v.querySelector('.sumbar h2'); if (h2){ h2.textContent = 'แดชบอร์ดสรุปรวม WIP1'; const sub = h2.parentElement.querySelector('span.muted'); if (sub) sub.style.display = 'none'; }
       const ds = [...new Set([...docDates(), SAC_X.date])];
       if (ds.includes(date)) bizDate = date;
@@ -1945,7 +1889,6 @@
       box.prepend(vis);
     } finally { sumBusy = false; }
   }
-  let pdfBusy2 = false;
   /* ส่งออกแดชบอร์ดเป็นภาพ (กราฟ) ไม่ใช่ตารางเอกสาร · ไม่รวมภาพถัง SAC */
   function dashVisual(src, scr){
     const D = lastDash || {}, sm = D.sm || {}, X = D.X, F = "'Plex Thai',sans-serif", M = "'Plex Mono',monospace", G = '#145629', L = '#9CCB5B', Y = '#7A8B7E', R2 = '#C2281F', A = '#C77A00', INK = '#1d2a20', MU = '#5E6B61', LN = '#DDE3D8', FF = 'Plex Thai, sans-serif';
@@ -2026,23 +1969,14 @@
       ${scr ? cap('SAC') : ''}${X ? `<div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:${scr?12:8}px">${panel('SAC เข้า–ออกวันนี้ แยกตามชนิด', sac)}${panel('Stock SAC คงเหลือ แยกตามชนิด', donut)}</div>`
         : panel('SAC', `<div style="font:13.5px ${F};color:${MU};text-align:center;padding:6px 0">ยังไม่มีข้อมูล SAC ของวันผลิตนี้</div>`)}</div>`;
   }
-  async function dashPdf(){
-    if (pdfBusy2) return; pdfBusy2 = true; toast('กำลังสร้างไฟล์ PDF…');
-    const v = document.getElementById('v-sum'), src = v.querySelector('.sumv') || v;
-    const host = document.createElement('div'); host.style.cssText = 'position:absolute;left:-100000px;top:0;background:#fff;padding:0;width:1400px';
-    host.className = 'hv-pdfd'; host.innerHTML = dashVisual(src);
-    document.body.appendChild(host);
-    try {
-      await loadJs('https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js');
-      await loadJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
-      const cv = await html2canvas(host, { scale:1.5, backgroundColor:'#fff', useCORS:true });
-      const pdf = new window.jspdf.jsPDF({ orientation:'landscape', unit:'mm', format:'a4' });
-      const PW = 297-16, PH = 210-16, k = Math.min(PW/cv.width, PH/cv.height), w = cv.width*k, h = cv.height*k;
-      pdf.addImage(cv.toDataURL('image/jpeg', .92), 'JPEG', 8 + (PW-w)/2, 8, w, h, undefined, 'FAST');
-      const d = (typeof sumDate !== 'undefined' && sumDate) || curSlot().date;
-      await saveFile(`Dashboard_WIP1_${d}.pdf`, pdf.output('blob'));
-    } catch(e){ console.error(e); toast('สร้าง PDF ไม่สำเร็จ'); }
-    finally { host.remove(); pdfBusy2 = false; }
+  /* 23/12: เปิดตัวอย่างในแอปก่อน แล้วพิมพ์หรือบันทึกเป็น PDF (js/paper/print.js) */
+  function dashPdf(){
+    const v = document.getElementById('v-sum'), src = v.querySelector('.sumv') || v, d = (typeof sumDate !== 'undefined' && sumDate) || curSlot().date;
+    const pg = `<div class="hv-pdfd" style="width:1400px;background:#fff">${dashVisual(src)}</div>`, name = `Dashboard_WIP1_${d}`;
+    prtOpen({ title:'แดชบอร์ด WIP1', sub:`วันผลิต ${fmtDate(d)}`, name, pages:[pg], print:()=>{
+      const box = document.createElement('div'); box.className = 'prt-shot'; box.innerHTML = pg; document.body.appendChild(box);
+      const z = Math.min(1060 / 1400, 720 / box.offsetHeight); box.remove();   /* A4 แนวนอน 1 หน้า */
+      $('#print').innerHTML = `<div class="prd"><div style="zoom:${z.toFixed(3)};width:1400px;margin:0 auto">${pg}</div></div>`; prtRun(name); } });
   }
 
   /* ตั้งค่า (แอดมิน): ลำดับหมวดในฟอร์ม WIP1 · เก็บที่ store.hvFormOrder (เลขหมวด) */
@@ -2074,7 +2008,7 @@
       const hs = Object.keys(d.rows).filter(h=>hasData(d.rows[h])), at = t => `${date}T${t}:00`;
       hs.forEach((h,i)=>{ if (opt.rv === 'all' || i < (opt.rv||0)){ d.rows[h].reviewer = SH.name; d.rows[h]._rvAt = at('16:30'); } });
       if (opt.sent) SENT()[date] = { by:SH.name, at:at('16:40') };
-      if (opt.fwd){ const O = (USERS.find(u=>u.r==='ad')||{}).name || 'ออฟฟิศ'; d.adRv = { by:O, at:at('17:00'), ok:false, note:'' }; d.adFwd = { by:O, at:at('17:05') }; }
+      if (opt.fwd){ const O = (USERS.find(u=>u.r==='ad')||{}).name || 'พนักงานสำนักงาน'; d.adRv = { by:O, at:at('17:00'), ok:false, note:'' }; d.adFwd = { by:O, at:at('17:05') }; }
       /* ตัวอย่างกรณีพนักงานกลับมาแก้แถว (มีหมายเหตุที่แก้ไข) · ค่าในแถวไม่เปลี่ยน */
       if (opt.opEd && hs[opt.opEd]){ const r = d.rows[hs[opt.opEd]]; r._edits = 1; r._log = [{ at:at('12:10'), by:r.recorder||'', type:'edit', why:'แก้ไขค่ามิเตอร์ที่บันทึกผิด (ตัวอย่าง)', f:[] }]; }
       if (opt.signed) SIGN()[date] = { st:'ok', by:HD.name, byId:HD.id, at:at('17:30'), hist:[{ st:'ok', by:HD.name, at:at('17:30') }] };

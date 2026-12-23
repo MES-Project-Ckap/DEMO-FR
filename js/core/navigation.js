@@ -15,12 +15,12 @@ function setView(v){
   const xv = extViews().find(x=>x.id===v);
   ['home','dash','entry','docs','settings','qc','sum','biz','hand','adrec', ...extViews().map(x=>x.id)].forEach(x=>$('#v-'+x).classList.toggle('hide', x!==pv));
   const isAd = myRole().id==='ad'; $('#qcBackAd').classList.toggle('hide', !(isAd && v==='qc'));
-  $('#pageTitle').textContent = v==='qcreview' ? ({ ad:'เอกสารรอตรวจรับ', qm:'เอกสารรออนุมัติ' }[myRole().id] || xv.label) : xv ? xv.label : isAd && ({ dash:1, arch:1, docs:1, sum:1 })[v] ? { dash:'ตรวจและติดตามเอกสาร', arch:'คลังเอกสาร', docs:adArch ? 'คลังเอกสาร' : 'ตรวจและติดตามเอกสาร', sum:'งานบันทึก' }[v] : { home:'แดชบอร์ด', dash:'เอกสาร WIP1', entry:'บันทึกการผลิต', docs:'เอกสาร WIP1', settings:'ตั้งค่า · เกณฑ์ควบคุม', qc:'ผลตรวจ QC', sum:'สรุปผล WIP1', biz:'แดชบอร์ดการผลิต', hand:'ส่งกะ · บันทึกส่งมอบงานระหว่างกะ' }[v];
+  $('#pageTitle').textContent = v==='qcreview' ? ({ ad:'เอกสารรอตรวจรับ', qm:'เอกสารรออนุมัติ' }[myRole().id] || xv.label) : xv ? xv.label : isAd && ({ dash:1, arch:1, docs:1, sum:1 })[v] ? { dash:'ตรวจและติดตามเอกสาร', arch:'คลังเอกสาร', docs:adArch ? 'คลังเอกสาร' : 'ตรวจและติดตามเอกสาร', sum:'งานบันทึก' }[v] : { home:'แดชบอร์ด', dash:'เอกสาร WIP1', entry:'บันทึกการผลิต', docs:'เอกสาร WIP1', settings:'ตั้งค่า · เกณฑ์ควบคุม', qc:'ผลตรวจ QC', sum:'สรุปผล WIP1', biz:'แดชบอร์ดการผลิต', hand:myRole().id==='hd' ? 'ประวัติการส่งรับกะ' : 'ส่งกะ · บันทึกส่งมอบงานระหว่างกะ' }[v];
   if (xv){ try { xv.render($('#v-'+v)); } catch(e){ console.error('ext render '+v, e); } }
   if (v==='qc' && window.QC_EXT && window.QC_EXT.page){ try { window.QC_EXT.page($('#v-qc')); } catch(e){ console.error('qc.js page', e); } }
   qcRetBar(v);
   if (v==='home'){ homeKey = ''; renderHome(); }
-  if (v!=='hand') hPin = '';
+  if (v!=='hand') hPin = ''; hhDoc = ''; hcDoc = ''; hcRet = false;
   if (pv==='sum') renderSum(); if (v==='biz') renderBiz(); if (v==='hand') renderHand();
   if (pv==='dash') renderDash(); if (v==='entry') renderEntry(); if (v==='docs') renderDocs(); if (v==='settings') renderSettings();
   window.scrollTo(0,0);
@@ -28,9 +28,7 @@ function setView(v){
 document.querySelectorAll('.nav a').forEach(a=>a.onclick=()=>setView(a.dataset.go));
 $('#v-dash').addEventListener('click', e=>{
   const t = e.target.closest('[data-ht]');
-  if (t){ hTab = t.dataset.ht; hPick = ''; hQ = $('#hQ').value = ''; hFrom = hTo = ''; if (hMode==='custom') hMode = 'day'; hPg = 0; return renderDash(); }   /* กดการ์ด = โชว์ครบทุกวัน ตรงกับตัวเลขบนการ์ด */
-  const m = e.target.closest('[data-hm]');
-  if (m){ hMode = m.dataset.hm; hPick = null; hPg = 0; return renderDash(); }
+  if (t){ hTab = t.dataset.ht; hPick = ''; hQ = $('#hQ').value = ''; hPg = 0; return renderDash(); }   /* กดการ์ด = โชว์ครบทุกวัน ตรงกับตัวเลขบนการ์ด */
   const hvw = e.target.closest('[data-hview]'); if (hvw){ setView('docs'); return viewDoc(hvw.dataset.hview); }
   const hr = (!e.target.closest('button') || e.target.closest('[data-hrowbtn]')) && e.target.closest('[data-hrow]');
   if (hr){ const v = hr.dataset.hrow; if (v==='entry' || v==='qc') return setView(v); setView('docs'); return viewDoc(v); }
@@ -39,14 +37,11 @@ $('#v-dash').addEventListener('click', e=>{
     store.backSeen = homeDocs().filter(x=>!x.open && x.s.filled<24).map(x=>x.dt); save();
     if (go){ hTab = 'back'; hPick = ''; hPg = 0; } return renderDash(); }
   if (e.target.closest('#btnNewDoc')) return setView('entry');
-  if (e.target.closest('#hReload')){ renderDash(); return toast('โหลดข้อมูลล่าสุดแล้ว'); }
   if (e.target.closest('#hPrev')){ hPg--; return renderDash(); }
   if (e.target.closest('#hNext')){ hPg++; return renderDash(); }
 });
 $('#hQ').addEventListener('input', e=>{ hQ = e.target.value; hPg = 0; renderDash(); });
-$('#hPick').addEventListener('change', e=>{ hPick = e.target.value; hPg = 0; renderDash(); });
-$('#hFrom').addEventListener('change', e=>{ hFrom = e.target.value; if (hTo && hFrom > hTo) hTo = hFrom; hPg = 0; renderDash(); });
-$('#hTo').addEventListener('change', e=>{ hTo = e.target.value; if (hFrom && hTo < hFrom) hFrom = hTo; hPg = 0; renderDash(); });
+$('#hDayBox').addEventListener('change', e=>{ if (e.target.id==='hDayPick'){ hPick = e.target.value; hPg = 0; renderDash(); } });
 
 /* ออกจากช่อง: จัดทศนิยม แล้วตรวจค่า ถ้าผิดขึ้นเตือนที่ช่องทันที */
 $('#formArea').addEventListener('focusout', e=>{

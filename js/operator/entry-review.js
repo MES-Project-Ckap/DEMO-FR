@@ -14,7 +14,7 @@ function chgHtml(date, hour){
   _date = date; const skip = ['recorder','reviewer','remark','calDate','time','runEnd'], cell = (f, i, r) => String(xlCell(f, XL_COLS[i], r, hour) ?? '');
   const L = FIELDS.map((f,i)=>({ f, i })).filter(({f,i})=>!skip.includes(f.k) && !f.calc && cell(f, i, old)!==cell(f, i, draft))
     .map(({f,i})=>({ k:f.k, o:cell(f, i, old), n:cell(f, i, draft), c:cellHistOf(date, hour, f.k).length }))
-    .concat(xCols().map(c=>'x_'+c.k).filter(k=>String(old[k] ?? '')!==String(draft[k] ?? '')).map(k=>({ k, o:String(old[k] ?? ''), n:String(draft[k] ?? ''), c:cellHistOf(date, hour, k).length })));
+    .concat(xKeys().filter(k=>String(old[k] ?? '')!==String(draft[k] ?? '')).map(k=>({ k, o:String(old[k] ?? ''), n:String(draft[k] ?? ''), c:cellHistOf(date, hour, k).length })));
   const vv = s => s==='' ? '<span class="mu">ว่าง</span>' : esc(s);
   return `<div class="grp rchg"><div class="gh">ค่าที่จะแก้ ${L.length} ช่อง<small>ค่าเดิมเก็บไว้ในประวัติการแก้ไข ไม่หายไป</small></div>
     ${L.length ? `<table><thead><tr><th>ช่อง</th><th>ค่าเดิม</th><th></th><th>ค่าใหม่</th></tr></thead><tbody>${L.map(x=>`<tr><td>${esc(fieldName(x.k))}${x.c ? `<small>เคยแก้ ${x.c} ครั้ง</small>` : ''}</td><td><s>${vv(x.o)}</s></td><td class="ar">→</td><td><b>${vv(x.n)}</b></td></tr>`).join('')}</tbody></table>`
@@ -97,7 +97,7 @@ function confirmSave(){
     const ch = FIELDS.filter((f,i)=>!skip.includes(f.k) && !f.calc && String(xlCell(f, XL_COLS[i], old, hour) ?? '') !== String(xlCell(f, XL_COLS[i], draft, hour) ?? '')).map(f=>f.k);
     draft._chg = [...new Set([...(old._chg||[]), ...ch])]; draft._lastChg = ch;
     draft._lastV = Object.fromEntries(ch.map(k=>{ const i = FIELDS.findIndex(f=>f.k===k); return [k, [String(xlCell(FIELDS[i], XL_COLS[i], old, hour) ?? ''), String(xlCell(FIELDS[i], XL_COLS[i], draft, hour) ?? '')]]; })); }   /* ค่าเดิม → ค่าใหม่ ของช่องที่แก้ (ออฟฟิศดูในการ์ดประวัติ) */
-  if (hasData(old)){ const xk = xCols().map(c=>'x_'+c.k).filter(k=>String(old[k] ?? '')!==String(draft[k] ?? ''));   /* คอลัมน์ที่ออฟฟิศเพิ่ม */
+  if (hasData(old)){ const xk = xKeys().filter(k=>String(old[k] ?? '')!==String(draft[k] ?? ''));   /* คอลัมน์ที่ออฟฟิศเพิ่ม */
     if (xk.length){ draft._chg = [...new Set([...(draft._chg||[]), ...xk])]; draft._lastChg = [...(draft._lastChg||[]), ...xk]; draft._lastV = { ...(draft._lastV||{}), ...Object.fromEntries(xk.map(k=>[k, [String(old[k] ?? ''), String(draft[k] ?? '')]])) }; } }
   /* ประวัติการแก้ไข/บันทึกย้อนหลัง: ใคร เมื่อไร หมายเหตุ ช่องไหน (แยกจาก Remark ของชั่วโมง) */
   if (wasEdit || lateNow) draft._log = [...((old && old._log) || []), { at:draft._savedAt, by:me().name, type: wasEdit ? 'edit' : 'late', why, f: wasEdit ? (draft._lastChg||[]) : [], ...(wasEdit && draft._lastV ? { v:draft._lastV } : {}) }];

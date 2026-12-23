@@ -19,6 +19,9 @@
 <link rel="stylesheet" href="css/10-archive.css">
 <link rel="stylesheet" href="css/11-form-builder.css">
 <link rel="stylesheet" href="css/12-qc-shared.css">
+<link rel="stylesheet" href="css/13-day-picker.css">
+<link rel="stylesheet" href="css/14-list-table.css">
+<link rel="stylesheet" href="css/15-report.css">
 </head>
 <body>
 <div class="app">
@@ -67,11 +70,8 @@
       <div id="hAlert"></div>
       <div class="card hpanel">
         <div class="htools">
-          <label class="dsearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hQ" type="search" placeholder="ค้นหาวันที่ เช่น 2026/10/01"></label>
-          <div class="seg" id="hMode"><button data-hm="day">รายวัน</button><button data-hm="month">รายเดือน</button><button data-hm="year">รายปี</button><button data-hm="custom">กำหนดเอง</button></div>
-          <select id="hPick" aria-label="เลือกช่วงเวลา"></select>
-          <div class="hrange hide" id="hRangeBox"><input type="date" id="hFrom" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="hTo" aria-label="ถึงวันที่"></div>
-          <button class="btn hreload" id="hReload" title="โหลดข้อมูลล่าสุด"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button>
+          <label class="dsearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hQ" type="search" placeholder="ค้นหาวันที่ ชื่อฟอร์ม หรือรหัสฟอร์ม"></label>
+          <span id="hDayBox"></span>
         </div>
         <div class="tbwrap"><table class="tb htb" id="hTable"></table></div>
         <div class="hfoot"><span class="muted" id="hPage"></span><div class="grow"></div><button class="btn" id="hPrev">ก่อนหน้า</button><button class="btn" id="hNext">ถัดไป</button></div>
@@ -139,17 +139,23 @@
 <script src="js/head/head.js"></script>
 <script src="js/qc/qc.js"></script>
 <script src="js/core/store.js"></script>
+<script src="js/data-officer/form-import.js"></script>
+<script src="js/data-officer/form-import-pdf.js"></script>
 <script src="js/data-officer/forms-users.js"></script>
 <script src="js/core/extensions.js"></script>
 <script src="js/core/production.js"></script>
+<script src="js/core/day-picker.js"></script>
 <script src="js/operator/entry.js"></script>
 <script src="js/operator/documents.js"></script>
 <script src="js/data-officer/documents.js"></script>
 <script src="js/data-officer/history.js"></script>
 <script src="js/paper/document.js"></script>
 <script src="js/paper/excel.js"></script>
+<script src="js/paper/report.js"></script>
+<script src="js/paper/print.js"></script>
 <script src="js/core/settings.js"></script>
 <script src="js/operator/handover.js"></script>
+<script src="js/operator/handover-check.js"></script>
 <script src="js/operator/dashboard.js"></script>
 <script src="js/reports/summary.js"></script>
 <script src="js/reports/production-dashboard.js"></script>

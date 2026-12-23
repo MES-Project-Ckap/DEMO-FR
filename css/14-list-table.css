@@ -1,0 +1,25 @@
+/* =====================================================================
+   ตารางรายการเอกสารทุกหน้า (23/12): หัวคอลัมน์ ความกว้าง ระยะ และตัวอักษรชุดเดียวกันทั้งระบบ
+   ยึดตามหน้า "ตรวจและติดตามเอกสาร" ของออฟฟิศ · .htb = รายการเอกสาร (8 คอลัมน์) · .hyt = ประวัติ (7 คอลัมน์)
+   ไม่รวม .fmtb (จัดการฟอร์มเอกสาร: ข้อมูลคนละแบบ)
+   ===================================================================== */
+.tbwrap table.htb:not(.fmtb){table-layout:fixed;min-width:920px}
+.tbwrap table.htb:not(.fmtb) :is(th,td){padding-left:12px !important;padding-right:12px !important}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(1){width:12%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(2){width:29%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(3){width:6.5%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(4){width:9%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(5){width:18%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(6){width:11.5%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(7){width:7%}
+.tbwrap table.htb:not(.fmtb) thead th:nth-child(8){width:7%;text-align:right}
+.tbwrap table.htb:not(.fmtb) tbody td:nth-child(5){white-space:normal}.tbwrap table.htb:not(.fmtb) .hst{white-space:normal}
+/* ประวัติ: หน้าตาเดียวกับตารางเอกสาร (จอกว้าง) · จอมือถือยังเป็นการ์ดแบบเดิม */
+@media (min-width:761px){
+  .tbwrap table.hyt.hyt{min-width:920px;border-top:0;font-size:14.5px;color:var(--ink)}
+  table.hyt col:nth-child(1){width:12% !important}table.hyt col:nth-child(2){width:24% !important}table.hyt col:nth-child(3){width:12% !important}
+  table.hyt col:nth-child(4){width:15% !important}table.hyt col:nth-child(6){width:12% !important}table.hyt col:nth-child(7){width:7% !important}
+  .tbwrap table.hyt.hyt th{height:auto;padding:10px 12px;font-size:13px;color:var(--muted);border-bottom:0}
+  .tbwrap table.hyt.hyt td{height:64px;padding:10px 12px;border-top:1px solid var(--line-soft);border-bottom:0}
+  .tbwrap table.hyt.hyt .hyd{text-align:left}.tbwrap table.hyt.hyt small{color:var(--muted)}.tbwrap table.hyt.hyt td.hyx{padding:40px;text-align:center}
+}

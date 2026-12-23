@@ -21,7 +21,10 @@
 (function(){
   'use strict';
 
-  let qcRO = false;   // ดูอย่างเดียว (ปุ่มรูปตาในหน้าเอกสาร QC · 21/12/2026): ไม่มีฟอร์มกรอก กดตารางไม่ได้
+  /* หน้า "ผลตรวจ QC" มี 2 แบบ แยกกันเหมือนพนักงาน (23/12): 'doc' = ดูเอกสาร (ปุ่มแก้ไข/ส่งอยู่หัวเอกสาร) · 'edit' = หน้ากรอก
+     '' = กดจากเมนู: QC ไปหน้ากรอกของวันนี้ (ส่งแล้ว = ดูเอกสาร) · หัวหน้า ดูเอกสารก่อนเสมอ */
+  let qcMode = '';
+  const isEdit = d => canEdit(d) && (qcMode==='edit' || (!qcMode && !isHead()));
   let qcDate = '', selH = '', rEdit = null, qG = '', wOther = {};   const draft = {};   // selH = ชั่วโมงที่กำลังกรอก · draft = ค่าที่พิมพ์ในฟอร์มแต่ยังไม่บันทึก · rEdit = รอบตรวจที่กำลังตั้ง (ยังไม่บันทึก)
   const has = v => v!=null && v!=='';
   const isTxt = v => has(v) && num(v)==null;
@@ -107,7 +110,7 @@
     for (let i = HOURS.indexOf(h); i >= 0; i--){ const p = sheetRow(d, HOURS[i]).u300prod; if (has(p)) return String(p).trim().toUpperCase(); }
     return '';
   }
-  const issued = () => { store.qc = store.qc || {}; return store.qc.issue = store.qc.issue || {}; };   // เอกสารที่เบิกไว้: { วันที่: { at, by, uid } }
+  const issued = () => { store.qc = store.qc || {}; return store.qc.issue = store.qc.issue || {}; };   // วันที่เคยเบิกไว้ (ปุ่มเบิกเอาออกแล้ว 23/12 · เก็บไว้ให้ใบเก่ายังเปิดได้): { วันที่: { at, by, uid } }
   const dates = () => [...new Set([...docDates(), ...Object.keys(qs()), ...Object.keys(issued()), curSlot().date])].sort().reverse();
 
   /* บันทึกค่าหลายช่องของชั่วโมงเดียว แล้วส่งค่าที่ตรงกับฟอร์มพนักงานไปด้วย · map = { key: value } */
@@ -286,10 +289,6 @@
     if (c.date===d){ for (let k = HOURS.indexOf(c.hour); k >= 0; k--) if (canEnter(d, HOURS[k])) return HOURS[k]; }   // รอบล่าสุดที่ถึงเวลาแล้ว
     return HOURS.find(h=>canEnter(d, h) && !Object.keys(sheetRow(d, h)).some(k=>k[0]!=='_')) || HOURS.find(h=>canEnter(d, h)) || '';
   }
-  function stepHour(d, h, dir){
-    for (let k = HOURS.indexOf(h) + dir; k >= 0 && k < HOURS.length; k += dir) if (canEnter(d, HOURS[k])) return HOURS[k];
-    return h;
-  }
   function fieldMsg(c, v, ctx){
     if (!has(v)) return '';
     if (!c.text && num(v)==null) return 'กรอกเป็นตัวเลข';
@@ -313,6 +312,42 @@
   const sk = (d, h, g) => dk(d, h)+'|'+g;
   const isSkip = (d, h, g, dr, hi, r) => !!noteOf(g, dr, hi, r) || !!skip[sk(d, h, g)];
   const subHtml = (c, v, ctx) => { const m = fieldMsg(c, v, ctx); return m ? esc(m) : ''; };
+  /* หัวหน้ากรอก: แบบเดียวกับหน้า "บันทึกการผลิต" ของพนักงาน (.hx) · รายการชั่วโมงมีเฉพาะรอบตรวจ */
+  function entryHead(d, h){
+    const c = curSlot(), last = defHour(c.date), late = h && !(d===c.date && h===last), R0 = roundsOf(d), ch = new Set(Object.keys(editMap(d)).map(k=>k.split('|')[0]));
+    const hs = HOURS.filter(x=>canEnter(d, x));
+    const st = x => { const hi = HOURS.indexOf(x), g = GRPS.filter(q=>R0[q].includes(hi)), has1 = Object.keys(sheetRow(d, x)).some(q=>q[0]!=='_');
+      return ch.has(x) ? ['hyl','แก้ไขแล้ว'] : !has1 ? ['hno','ยังไม่บันทึก'] : g.every(q=>groupDone(d, q, x)) ? ['hok','บันทึกแล้ว'] : ['hno','บันทึกบางส่วน']; };
+    const opt = x => { const t = st(x); return `<button type="button" role="option" aria-selected="${x===h}" class="${t[0]==='hyl' ? 'yl' : ''}" data-qchour="${x}"><b>${x} – ${slotEnd(x)}</b><span class="${t[0]}">${t[1]}</span></button>`; };
+    return `<div class="hx ${late ? 'late' : ''}"><div class="hxt"><button type="button" class="dvback" data-qcback title="กลับไปเอกสารวันผลิต ${fmtDate(d)}" aria-label="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="hxi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+      <div><small>${late ? 'บันทึกย้อนหลัง' : 'บันทึกชั่วโมง'}</small><h2>${h ? `${h} – ${slotEnd(h)}` : 'ยังไม่ถึงรอบตรวจ'}</h2></div>
+      <div class="hxr">${late && last && canEdit(c.date) ? `<button type="button" class="hxb" data-qcnow>กลับรอบปัจจุบัน (${last})</button>` : ''}<span>${h ? esc(shiftOf(h).name) + ' · ' : ''}วันผลิต ${fmtDate(d)}</span>
+      ${hs.length ? `<div class="hxd" id="qcHrDd"><button type="button" class="hxs" data-qcdd aria-haspopup="listbox" aria-expanded="false">เลือกชั่วโมง<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
+        <div class="hxl" role="listbox" aria-label="เลือกชั่วโมง" hidden>${[...SHIFTS].reverse().map(z=>{ const q = z.hours.filter(x=>hs.includes(x)).reverse(); return q.length ? `<small>${esc(z.name)}</small>${q.map(opt).join('')}` : ''; }).join('')}</div></div>` : ''}</div></div></div>`;
+  }
+  const hourMeta = (d, h) => { const r = docRow(d, h), s = sheetRow(d, h);
+    return `${hasData(r) ? `พนักงานบันทึกแล้ว (${esc(r.recorder || '–')})` : 'พนักงานยังไม่บันทึกชั่วโมงนี้'}${s._by ? ` · QC บันทึกล่าสุด ${esc(s._by)} ${hm(s._at)} น.` : ''}`; };
+  /* ปุ่มหัวเอกสาร: แก้ไข + ส่ง · ปุ่มเขียวมีปุ่มเดียว = งานที่ต้องทำต่อ */
+  function docBtns(d){
+    const x = subOf(d) || {}, pen = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>แก้ไข`;
+    if (isQM()) return x.st==='sent' ? `<button type="button" class="btn primary" data-qmchk>${OKI}ตรวจสอบ</button>` : '';   /* แบบหัวหน้าแผนกโรงน้ำเชื่อม */
+    if (isHead()) return canEdit(d) ? `<button type="button" class="btn" data-qcedit>${pen}</button>` : '';
+    if (!canEdit(d)) return '';
+    if (x.st==='sent') return `<button type="button" class="btn primary" data-qcedit>${pen}</button>`;   /* ส่งแล้ว: แก้ได้จนกว่าจะอนุมัติ */
+    const can = !canSubmit(d), rdy = can && (x.st==='returned' ? HOURS.some(h=>(sheetRow(d, h)._at || '') > (x.rvAt || '')) : !gaps(d).length);
+    return `<button type="button" class="btn ${rdy ? '' : 'primary'}" data-qcedit>${pen}</button>${can ? `<button type="button" class="btn ${rdy ? 'primary' : ''}" data-qsact="sent">${x.st==='returned' ? 'ส่งอีกครั้ง' : 'ส่งหัวหน้าแผนก QC'}</button>` : ''}`;
+  }
+  /* กล่องเหตุผลบนหน้ากรอก (23/12): แบบเดียวกับพนักงาน (.latebox ใน js/operator/entry.js) · ขึ้นเมื่อบันทึกย้อนหลัง หรือแก้ค่าที่บันทึกแล้ว */
+  const whyTx = {};   // เหตุผลที่พิมพ์ไว้ของแต่ละชั่วโมง (ยังไม่บันทึก)
+  function whyNeed(d, h){ const cur = vals(d, h), dr = getDraft(d, h), hi = HOURS.indexOf(h), r = docRow(d, h), map = {};
+    COLS.forEach(c=>{ if (!isOpen(c, hi, r)) return; const v = String(dr[c.k] ?? '').trim(); if (v !== String(cur[c.k] ?? '')) map[c.k] = v; });
+    return { edits: Object.keys(map).filter(k=>isHead() || has(cur[k])), late: lateKeys(d, h, map), saved: COLS.some(c=>has(cur[c.k])) }; }
+  function whyBox(d, h){ if (!h) return '';
+    const w = whyNeed(d, h), ed = w.saved || isHead(), t = `ชั่วโมง ${h}–${slotEnd(h)}`;
+    return `<div class="latebox" id="qcWhy" ${isPast(d, h) || w.edits.length ? '' : 'hidden'}>
+      <div class="lbh"><span class="lbi">!</span><div><b>${ed ? 'แก้ไขข้อมูลที่บันทึกแล้ว' : 'บันทึกย้อนหลัง'}</b><small>${ed ? `${t} · ช่องที่แก้จะขึ้น<mark>สีเหลือง</mark>ในเอกสาร QC · เก็บชื่อผู้แก้และหมายเหตุไว้ในประวัติ` : `${t} ผ่านไปแล้ว · เก็บชื่อผู้บันทึกและเหตุผลไว้ในประวัติ`}</small></div></div>
+      <div class="lbb"><label class="lbl" for="qcWhyIn">${ed ? 'หมายเหตุการแก้ไข' : 'เหตุผลที่บันทึกย้อนหลัง'} <span class="req">*</span></label>
+        <input id="qcWhyIn" data-qcrs maxlength="200" autocomplete="off" value="${esc(whyTx[dk(d, h)] || '')}" placeholder="${ed ? 'เช่น กรอกค่าผิด / ตรวจซ้ำแล้วได้ค่าใหม่' : 'เช่น รอผลตรวจ / เครื่องมือวัดไม่พร้อม'}"></div></div>`; }
   function formHtml(d, h){
     if (!h) return `<div class="qf-card qf-none muted">วันนี้ยังไม่ถึงรอบตรวจแรก · รอบแรก 09:00 น.</div>`;
     const hi = HOURS.indexOf(h), r = docRow(d, h), dr = getDraft(d, h), ctx = ctxOf(d, h, dr), s = sheetRow(d, h);
@@ -323,15 +358,8 @@
         ${c.opts ? `<select data-fk="${c.k}" class="qf-sel ${v ? '' : 'ph'}" ${nt ? 'disabled' : ''}><option value="">${esc(c.ph || 'เลือก')}</option>${[...c.opts(), ...(v && !c.opts().map(x=>x.toUpperCase()).includes(String(v).toUpperCase()) ? [v] : [])].map(n=>`<option value="${esc(n)}" ${String(v).toUpperCase()===String(n).toUpperCase() ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>` :
         `<input data-fk="${c.k}" value="${esc(v)}" ${c.list ? `list="${c.list}"` : ''} ${c.text ? '' : 'inputmode="decimal"'} autocomplete="off" placeholder="${nt ? esc(nt) : (c.text ? 'เลือก' : '')}" ${nt ? 'disabled' : ''}>`}
         <div class="qf-sub">${subHtml(c, v, ctx)}</div></div>`; };
-    const opts = HOURS.map(x=>{ if (!canEnter(d, x)) return '';
-      const done = Object.keys(sheetRow(d, x)).some(q=>q[0]!=='_');
-      return `<option value="${x}" ${x===h ? 'selected' : ''}>${x}${done ? ' · ✓ บันทึกแล้ว' : ''}</option>`; }).join('');
     const dirty = COLS.some(c=>(dr[c.k] ?? '') !== (vals(d, h)[c.k] ?? '')) || GRPS.some(g=>skip[sk(d, h, g)] && !noteOf(g, dr, hi, r));
-    const meta = `${hasData(r) ? `พนักงานบันทึกแล้ว (${esc(r.recorder || '–')})` : 'พนักงานยังไม่บันทึกชั่วโมงนี้'}${s._by ? ` · QC บันทึกล่าสุด ${esc(s._by)} ${hm(s._at)} น.` : ''}`;
     return `<div class="qf-card">
-      <div class="qf-head"><h3>บันทึกผล QC</h3>
-        <div class="qf-nav"><button data-qcstep="-1" title="รอบตรวจก่อนหน้า">‹</button><select id="qcHour" class="mono">${opts}</select><button data-qcstep="1" title="รอบตรวจถัดไป">›</button></div>
-        <span class="qf-meta">${meta}</span></div>
       ${(()=>{ if (!openG.length) return '<div class="qf-none muted">ชั่วโมงนี้ไม่มีจุดที่ต้องตรวจ</div>';
         const gs = openG.filter(g=>numCols(g.g, hi, r).length), offs = gs.filter(g=>isSkip(d, h, g.g, dr, hi, r));
         const cg = openG.find(g=>g.g===qG) || openG[0], ci = openG.indexOf(cg), nx = openG[ci + 1];
@@ -412,13 +440,13 @@
         const ek = h + '|' + c.k, ed = edM[ek], was = ed ? ed.was : snap && !logged.has(ek) ? ((snap[h] || {})[c.k] ?? '') : '', chg = has(was) && String(was) !== String(val);   // snap = ข้อมูลเก่าก่อนมีประวัติรายช่อง
         const cls = ['qx-c', chg ? 'qx-chg' : '', !open ? 'qx-gray qx-lock' : '', (isTxt(val) && !c.text) || note ? 'qx-txt' : '', bad ? 'qx-bad' : ''].join(' ');
         tds += !open ? `<td class="${cls}" ${isFuture(d, h) ? '' : 'title="ไม่ใช่รอบตรวจ"'}>${esc(val)}</td>`
-          : `<td class="${cls}" data-qck="${c.k}" ${span>1?`colspan="${span}"`:''} ${bad || chg ? `title="${esc([bad, chg ? `แก้ค่า · เดิม ${was}${ed ? ` · แก้ล่าสุดโดย ${ed.by} ${elogTime(ed.at)}` : ''}` : ''].filter(Boolean).join(' · '))}"` : ''}>${esc(val)}</td>`;
+          : `<td class="${cls}" data-qck="${c.k}" data-qkk="${c.k}" ${span>1?`colspan="${span}"`:''} ${bad || chg ? `title="${esc([bad, chg ? `แก้ค่า · เดิม ${was}${ed ? ` · แก้ล่าสุดโดย ${ed.by} ${elogTime(ed.at)}` : ''}` : ''].filter(Boolean).join(' · '))}"` : ''}>${esc(val)}</td>`;
         i += span;
       }
       const who = s._by ? `${s._by} · ${hm(s._at)} น.` : '';
       const op = hasData(r);
       const fut = isFuture(d, h), can = canEnter(d, h);
-      return `<tr class="${h===h0 ? 'qx-sel' : ''} ${can ? 'qx-pick' : ''} ${fut ? 'qx-fut' : ''}" ${can ? `data-qcsel="${h}"` : ''} title="${fut ? 'ยังไม่ถึงเวลา กรอกไม่ได้' : can ? 'กดเพื่อกรอก/แก้ชั่วโมงนี้ในฟอร์มด้านบน' : 'ไม่มีรอบตรวจชั่วโมงนี้'}"><td class="qx-time mono ${op?'qx-has':''}" title="${op ? 'พนักงานบันทึกแล้ว' : 'พนักงานยังไม่บันทึก'}${who ? ' · QC บันทึกล่าสุด '+esc(who) : ''}">${h}</td>${tds}</tr>`;
+      return `<tr class="${h===h0 ? 'qx-sel' : ''} ${can ? 'qx-pick' : ''} ${fut ? 'qx-fut' : ''}" ${can ? `data-qcsel="${h}"` : ''} data-qhr="${h}" title="${fut ? 'ยังไม่ถึงเวลา กรอกไม่ได้' : can ? 'กดเพื่อกรอก/แก้ชั่วโมงนี้ในฟอร์มด้านบน' : 'ไม่มีรอบตรวจชั่วโมงนี้'}"><td class="qx-time mono ${op?'qx-has':''}" title="${op ? 'พนักงานบันทึกแล้ว' : 'พนักงานยังไม่บันทึก'}${who ? ' · QC บันทึกล่าสุด '+esc(who) : ''}">${h}</td>${tds}</tr>`;
     }).join('');
 
     /* ชั่วโมงที่ยังรอ pHQC · pHQC กรอกที่หน้าเอกสาร WIP1 (กดเพื่อไปหน้านั้น) */
@@ -437,45 +465,56 @@
     const shSum = store.docs[d] ? SHIFTS.map(sh=>{ const n = qcFails(d, sh).length, a = als[d+'|'+sh.id]; if (!n && !a) return '';
       return `<span class="qx-sh ${n>=crit?'over':''}">${esc(sh.name)} · pHQC ไม่ผ่าน <span class="mono">${n}/${crit}</span>${a && AST[a.status] ? ` <span class="chip ${AST[a.status][1]}">${AST[a.status][0]}</span>` : ''}</span>`; }).join('') : '';
 
-    el.innerHTML = `<datalist id="qcNotes">${NOTES.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
+    const edit = isEdit(d), dst = docStat(d);
+    const lists = `<datalist id="qcNotes">${NOTES.map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
       <datalist id="qcGNotes">${reasons().map(n=>`<option value="${esc(n)}">`).join('')}</datalist>
-      <datalist id="qcProds">${PRODS.map(n=>`<option value="${n}">`).join('')}</datalist>
-      <div class="card qx-top"><button class="qx-back" data-qcback title="กลับไปรายการเอกสาร" aria-label="กลับไปรายการเอกสาร"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-        <div class="qx-tt"><h2>เอกสารวันผลิต ${fmtDate(d)}</h2><p>${DOC.code} · ${DOC.title}</p></div><label class="qt-d"><span>วันที่</span><select id="qcDate">${ds.map(x=>`<option value="${x}" ${x===d?'selected':''}>${dmy(x)}${x===today?' (วันนี้)':''}${isHead() ? ' · ' + ({ sent:'รออนุมัติ', final:'อนุมัติแล้ว', returned:'ตีกลับ' }[(subOf(x) || {}).st] || '') : ''}</option>`).join('')}</select></label>${isHead() ? '<div class="qx-exp"><button class="btn" data-qcpdf>พิมพ์ / PDF</button><button class="btn" data-qcxlsx>ส่งออก Excel</button></div>' : ''}</div>
-      ${retBan(d, qcRO)}${docTrack(d)}
-      <div class="card opsec qx-card">
-        ${shSum ? `<div class="qx-bar">${shSum}</div>` : ''}
-        ${qcRO ? roBar(d) : subBar(d)}
-        ${!canEdit(d) || qcRO ? '' : (isHead() ? `<div class="qx-hdedit">✎ ${esc(String(me().role).replace(/^แอดมิน \((ออฟฟิศ)\)$/, '$1'))} แก้ผลตรวจได้ระหว่างรออนุมัติ · ทุกการแก้ต้องเลือกเหตุผล และขึ้นในประวัติการแก้ไขพร้อมตำแหน่ง</div>` : '') + formHtml(d, h0)}
-        <div class="qx-paper">
+      <datalist id="qcProds">${PRODS.map(n=>`<option value="${n}">`).join('')}</datalist>`;
+    const paper = `<div class="qx-paper">
           <div class="qp-code">${DOC.code}</div>
           <div class="qp-h"><div>${DOC.co}</div><b>${DOC.title}</b><div>วันที่ ${dmy(d)}</div></div>
           <div class="qx-wrap"><table class="qx">${head}${body}</table></div>
-          ${signFoot(d)}
+          ${signFoot(d, edit)}
           <div class="qp-f"><span></span><span>${DOC.rev}</span></div>
-        </div>
-        ${editLogHtml(qcLog(d), 'ประวัติการแก้ไขผล QC')}${lateLogHtml(d, (store.qc.late || {})[d], 'ประวัติการบันทึกย้อนหลังผล QC')}
-        <div class="qx-foot muted ${qcRO ? 'hide' : ''}">กรอกในฟอร์มด้านบนแล้วกดบันทึก · ค่าลงคอลัมน์ในตารางให้เอง · ช่องสีเทา = ไม่ใช่รอบตรวจ (เลือกชั่วโมงเองได้ที่เมนู "ตั้งรอบตรวจ") · ชั่วโมงที่ยังไม่ถึงเวลา กรอกไม่ได้ · ตัวแดง = ไม่ผ่าน Spec. · ⇄ = ค่าส่งไปฟอร์มพนักงานด้วย (T104 %DS → %DS T104)</div>
+        </div>`;
+    if (edit) el.innerHTML = `${lists}${entryHead(d, h0)}${retBan(d)}${isHead() ? `<div class="qx-hdedit">✎ ${esc(String(me().role).replace(/^แอดมิน \((พนักงานสำนักงาน)\)$/, '$1'))} แก้ผลตรวจได้ระหว่างรออนุมัติ · ทุกการแก้ต้องใส่หมายเหตุ และขึ้นในประวัติการแก้ไขพร้อมตำแหน่ง</div>` : ''}
+      ${whyBox(d, h0)}${formHtml(d, h0)}
+      <div class="sectitle"><h2>ตัวอย่างเอกสารที่บันทึก</h2>${h0 ? `<span class="qf-meta">${hourMeta(d, h0)}</span>` : ''}<div class="grow"></div><button type="button" class="btn pillbtn" data-qcfull>ดูเอกสารเต็ม</button></div>
+      <div class="card qx-doc">${paper}
       </div>`;
-    /* ดูอย่างเดียว: เอาทางกดแถว/ช่องเพื่อกรอกออก */
-    if (qcRO) el.querySelectorAll('[data-qcsel],[data-qck]').forEach(x=>{ x.removeAttribute('data-qcsel'); x.removeAttribute('data-qck'); x.classList.remove('qx-pick'); x.removeAttribute('title'); });
-    if (qcRO) el.querySelectorAll('tr.qx-sel').forEach(x=>x.classList.remove('qx-sel'));
+    else {
+      const work = [shSum ? `<div class="qx-bar">${shSum}</div>` : '', headBar(d)].join('').trim(), btns = docBtns(d);
+      el.innerHTML = `<div class="dvh"><button class="dvback" data-qcback title="กลับไปรายการเอกสาร" aria-label="กลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
+        <div class="dvt"><h2>เอกสารวันผลิต ${fmtDate(d)}</h2><span>${DOC.code} · ${DOC.title}</span></div><div style="flex:1"></div>
+        ${isHead() ? expBtns('data-qcpdf', 'data-qcxlsx') : ''}
+        ${isQM() && btns ? `<div class="dvact">${btns}</div>` : ''}<div class="dvst"><small>บันทึกแล้ว</small><b>${dst.fill}<i>/${dst.total} รอบ</i></b></div>${!isQM() && btns ? `<div class="dvact">${btns}</div>` : ''}</div>
+      ${retBan(d)}${docTrack(d)}
+      ${work ? `<div class="card opsec qx-card">${work}</div>` : ''}
+      <div class="card qx-doc">${LEG}${paper}
+        ${editLogHtml(qcLog(d), 'ประวัติการแก้ไขผล QC')}
+      </div>`;
+      /* ดูเอกสาร: กดตารางเพื่อกรอกไม่ได้ (ต้องกดแก้ไขก่อน) */
+      el.querySelectorAll('[data-qcsel],[data-qck]').forEach(x=>{ x.removeAttribute('data-qcsel'); x.removeAttribute('data-qck'); x.classList.remove('qx-pick'); x.removeAttribute('title'); });
+      el.querySelectorAll('tr.qx-sel').forEach(x=>x.classList.remove('qx-sel'));
+      if (isQM()) el.querySelectorAll('tr[data-qhr]').forEach(x=>{ if (hasRow(d, x.dataset.qhr)){ x.classList.add('qx-rowv'); x.title = 'กดเพื่อดูข้อมูลของแถวนี้'; } else x.removeAttribute('title'); });
+    }
+    /* เมนูซ้าย + ชื่อหน้า: ดูเอกสารจากรายการ = อยู่ใต้เมนูเอกสาร แบบพนักงาน */
+    if (view==='qc' && myRole().id!=='ad'){ const lv = isHead() ? 'qcreview' : 'qcdocs', inList = qcMode==='doc';
+      document.querySelectorAll('.nav a').forEach(a=>{ if (a.dataset.go==='qc') a.classList.toggle('on', !inList); if (a.dataset.go===lv) a.classList.toggle('on', inList); });
+      const t = document.getElementById('pageTitle'), n = edit ? 'บันทึกผลตรวจ QC' : 'เอกสาร QC'; if (t && t.textContent!==n) t.textContent = n; }
   }
   /* ---------- หัวหน้า: พิมพ์ / PDF และ Excel (ใบเดียวกับที่เห็นบนจอ รวมช่องลงนาม) ---------- */
   function paperCopy(){
     const src = document.querySelector('#v-qc .qx-paper'); if (!src) return null;
     const p = src.cloneNode(true);
-    p.querySelectorAll('tr').forEach(t=>t.classList.remove('qx-sel', 'qx-pick', 'qx-fut'));
+    p.querySelectorAll('tr').forEach(t=>t.classList.remove('qx-sel', 'qx-pick', 'qx-fut', 'qx-rowv')); p.querySelectorAll('.qfocus').forEach(t=>{ t.className = t.className.replace(/\s?q(focus|first|f-\w+)/g, ''); }); p.querySelectorAll('.tlhit').forEach(t=>t.classList.remove('tlhit', 'one', 'r'));
     p.querySelectorAll('[title],[data-qck],[data-qcsel]').forEach(x=>['title','data-qck','data-qcsel'].forEach(a=>x.removeAttribute(a)));
-    p.querySelectorAll('.qx-link').forEach(x=>x.remove());
+    p.querySelectorAll('.qx-link,.qp-sb').forEach(x=>x.remove());
     return p; }
   const expName = d => `QC_${DOC.code}_${d}`;
+  /* 23/12: เปิดตัวอย่างในแอปก่อน แล้วพิมพ์หรือบันทึกเป็น PDF (js/paper/print.js) */
   function qcPrint(d){
-    const p = paperCopy(), host = document.getElementById('print'); if (!p || !host) return;
-    host.innerHTML = ''; host.appendChild(p);
-    const t = document.title; document.title = expName(d);   // ชื่อไฟล์ตอนเลือก "บันทึกเป็น PDF"
-    window.addEventListener('afterprint', () => { document.title = t; host.innerHTML = ''; }, { once:true });
-    window.print(); }
+    const p = paperCopy(); if (!p) return; const pg = p.outerHTML;
+    prtOpen({ title:DOC.title, sub:`วันที่ ${dmy(d)} · ${DOC.code}`, name:expName(d), pages:[pg], print:()=>{ document.getElementById('print').innerHTML = pg; prtRun(expName(d)); } }); }
   async function qcXlsx(d){
     const p = paperCopy(); if (!p) return;
     /* วางไว้นอกจอเพื่ออ่านสี ตัวหนา และขนาดช่องที่แสดงจริง */
@@ -500,10 +539,11 @@
         for (let a = 0; a < rs; a++) for (let b = 0; b < cs; b++){ used.add((R0 + a) + ',' + (c + b)); (grid[R0 + a] = grid[R0 + a] || [])[c + b] = a || b ? { s } : { s, text, val: isNum ? +text : null }; }
         if (cs > 1 || rs > 1) merges.push(`${colName(c)}${R0 + 1}:${colName(c + cs - 1)}${R0 + rs}`);
         c += cs; } });
-    /* ช่องลงนาม: ชื่อ ตำแหน่ง วันที่ (เรียงชิดขวาเหมือนในใบ) */
-    const sg = [...p.querySelectorAll('.qp-sg')].map(b=>['.qp-sgn', '.qp-sgr', '.qp-sgd'].map(q=>{ const e = b.querySelector(q), t = e ? e.textContent.replace(/\s+/g, ' ').trim() : ''; return q==='.qp-sgn' && t.replace(/[() ]/g, '')==='' ? '( ................................ )' : t; }));
-    grid.push([]); hts.push(24);
-    for (let k = 0; k < 3; k++){ const r = [], R = grid.length + 1, s = xf(font(14, k===1, ''), 0, 0, 0, 'center'); sg.forEach((b, i)=>{ const c = N - (sg.length - i) * 5; r[c] = { s, text:b[k] }; merges.push(`${colName(c)}${R}:${colName(c + 4)}${R}`); }); grid.push(r); hts.push(22); }
+    /* ท้ายฟอร์ม: หมายเหตุ · ผู้วิเคราะห์กะ 1–3 · ผู้ตรวจสอบ · ว/ด/ป (ลายเซ็นรูปภาพ → ใส่ชื่อแทน) */
+    grid.push([]); hts.push(16);
+    const x = subOf(d) || {}, fin = x.st==='final', W3 = Math.floor(N / 3), dot = '................................................', ft = xf(font(14, 0, ''), 0, 0, 0, 'left');
+    const foot = cells => { const r = [], R = grid.length + 1; cells.forEach(([t, v], k)=>{ const a = k * W3, b = cells.length===1 ? N - 1 : k===2 ? N - 1 : a + W3 - 1; r[a] = { s: ft, text:`${t}  ${v || dot}` }; merges.push(`${colName(a)}${R}:${colName(b)}${R}`); }); grid.push(r); hts.push(27); };
+    foot([['หมายเหตุ :', noteOfDay(d)]]); foot(SHIFTS.map((sh, k)=>[`ผู้วิเคราะห์กะ ${k + 1}`, signName(d, sh)])); foot([['ผู้ตรวจสอบ', fin ? x.mgBy : ''], ['ว/ด/ป', fin && x.mgAt ? dmy(x.mgAt.slice(0,10)) : '']]);
     const of = p.querySelector('.qp-of'); if (of) line(of.textContent.trim(), 14, 0, 'right', 1);
     line(DOC.rev, 12, 0, 'right', 1);
     host.remove();
@@ -519,32 +559,26 @@
       ['xl/worksheets/sheet1.xml', `${H}<worksheet xmlns="${M}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension ref="A1:${colName(N - 1)}${grid.length}"/><sheetViews><sheetView workbookViewId="0" zoomScale="85"><pane xSplit="1" ySplit="${TH}" topLeftCell="B${TH + 1}" activePane="bottomRight" state="frozen"/></sheetView></sheetViews><sheetFormatPr defaultRowHeight="20.25"/><cols>${widths.map((w, i)=>`<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows}</sheetData><mergeCells count="${merges.length}">${merges.map(m=>`<mergeCell ref="${m}"/>`).join('')}</mergeCells><pageMargins left="0.25" right="0.25" top="0.4" bottom="0.4" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>`] ]));
     toast('ส่งออก Excel แล้ว'); }
   /* แถบบนสุดของโหมดดูอย่างเดียว */
-  const roBar = d => `<div class="qx-ro"><span class="qx-roi">${'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'}<b>ดูอย่างเดียว</b><small>แก้ไขไม่ได้ในหน้านี้</small></span><div class="grow"></div>
-      ${(isHead() ? headEdit(d) : (subOf(d) || {}).st !== 'final') ? '<button class="btn" data-qcedit>กรอก / แก้ไข</button>' : ''}</div>`;
+  const LEG = `<div class="dlegend"><b>ความหมายของสี</b>${[['#E01010','ค่าเกินเกณฑ์ (ตัวแดง)'],['#FFFDC2','ช่องที่แก้ไข','#d8d07a'],['#CCFFFF','เหตุผลที่ไม่มีผลตรวจ','#9FD8D8'],['#D4D4D4','ไม่ใช่รอบตรวจ']].map(([c, t, b])=>`<span><i style="background:${c};${b ? 'border:1px solid '+b : ''}"></i>${t}</span>`).join('')}</div>`;
+
 
   /* ---------- event ---------- */
   function init(){
-    oneStep();
+    oneStep(); qmBind();
     const el = document.getElementById('v-qc');
     const css = document.createElement('style');
     css.textContent = `
       .qx-card{padding-bottom:12px}
-      .qx-exp{display:flex;gap:8px}
       @page qcform{size:A4 landscape;margin:7mm}
       @media print{ #print .qx-paper{page:qcform;border:0;padding:0;margin:0}#print .qx-wrap{overflow:visible;max-height:none;border:0}
         #print .qp-code,#print .qp-h{font-size:8.5pt}#print .qp-h{margin:0 0 4px;line-height:1.4}#print .qp-h b{font-size:10.5pt}
         #print table.qx{min-width:0;width:100%;font-size:7pt}#print table.qx th,#print table.qx td{position:static;padding:1px 2px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
         #print table.qx td.qx-c{height:4.3mm}#print table.qx tr.qx-spec td{font-size:6pt;line-height:1.3}#print table.qx tr.qx-spec td.qx-spl{font-size:7pt}
-        #print .qp-sgs{margin-top:8px}#print .qp-sg{font-size:8pt;width:52mm}#print .qp-sgi{height:11mm}#print .qp-sgi img{max-height:11mm}#print .qp-sgt{font-size:10pt}#print .qp-sgd,#print .qp-f,#print .qp-of{font-size:7.5pt} }
-      .qx-top{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:16px 18px;margin:0 0 12px}.qx-tt{flex:1;min-width:200px}.qx-tt h2{margin:0;font-size:21px;line-height:1.3;color:var(--ink)}.qx-tt p{margin:2px 0 0;font-size:13.5px;color:var(--muted)}
-      .qx-back{width:46px;height:46px;flex-shrink:0;display:grid;place-items:center;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);cursor:pointer}.qx-back:hover{background:#F3F5F1}
-      .qt-only .qt-steps{border-bottom:0;padding-bottom:0}
+        #print .qp-ft{margin-top:8px;font-size:8.5pt;gap:9px 6mm}#print .qp-fl{min-height:7mm}#print .qp-fl img{max-height:10mm}#print .qp-f,#print .qp-of{font-size:7.5pt} }
       .qt-chs{display:flex;flex-wrap:wrap;gap:8px;margin:7px 0 4px}.qt-ch1{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;min-width:230px;max-width:100%;padding:8px 12px;border:1px solid var(--line);border-radius:8px;background:#FAFBF7;font-size:13.5px}
       .qt-ch1 b{grid-column:1/-1;color:var(--ink)}.qt-ch1 span{color:var(--muted)}.qt-ch1 i{font-style:normal;color:#5E6B64;overflow-wrap:anywhere}.qt-ch1 i.n{font-weight:700;color:var(--forest)}
       .qt-hist .qt-tl{max-height:460px;overflow:auto}.qt-no{margin:8px 0 0;font-size:13.5px;color:var(--muted)}.qt-pill.g{background:#E6F2E3;color:#1E6B34}
       .qx-bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:0 0 10px}
-      .qx-top .qt-d{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted)}
-      .qx-top .qt-d select{height:36px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font-size:14px;background:#fff;color:var(--ink)}
       .qx-queue{display:grid;grid-template-columns:260px minmax(0,1fr);border:1px solid #F2D9A8;background:#FFF9EC;border-radius:14px;overflow:hidden;margin:0 0 12px}
       .qx-queue .qq-h{display:flex;align-items:center;gap:12px;padding:12px 16px;border-right:1px solid #F2D9A8;background:#FFF3D6}
       .qx-queue .qq-ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#D98B0B;color:#fff;font-weight:700;flex:none}
@@ -582,13 +616,12 @@
       table.qx td.qx-bad input{color:#E01010}
       table.qx td input{all:unset;box-sizing:border-box;width:100%;min-width:52px;height:30px;text-align:center;font-family:inherit;font-size:12.5px}
       table.qx td input:focus{background:#FFFDE6;box-shadow:inset 0 0 0 2px #2E7D32}
-      .qx-foot{font-size:12px;margin-top:8px}
+      .qx-foot{font-size:12px;margin:0 16px 12px}
+      .qx-doc{overflow:hidden}.qx-doc .qx-paper{border:0;border-radius:0;margin:0}.qx-doc>:not(.dlegend,.qx-paper,.qx-foot){margin-left:16px;margin-right:16px}.qx-doc>:last-child:not(.qx-paper){margin-bottom:16px}
+      #v-qc>.qx-card{margin-bottom:14px}#v-qc>.qf-card{padding:16px 18px 14px;margin:0 0 14px}#v-qc .qx-doc>.qx-foot{margin-top:4px}
+      #v-qc>.qf-card .qs-top{margin-top:0}
+      @media (max-width:640px){#v-qc>.qf-card .qf-bar{flex-wrap:wrap}#v-qc>.qf-card .qf-bar .grow{flex-basis:100%;height:0}#v-qc>.qf-card .qf-bar .btn:not(.qf-smp){flex:1 1 auto;white-space:nowrap}#v-qc>.qf-card .qs-top{flex-wrap:wrap}#v-qc>.qf-card .qs-steps{flex:1 1 100%;width:100%;flex-direction:column}#v-qc>.qf-card .qs-st{width:100%;box-sizing:border-box}#v-qc>.qf-card .qf-allbtn{width:100%;box-sizing:border-box;justify-content:center;text-align:center}#v-qc .qf-tg.big{display:flex;width:100%}#v-qc .qf-tg.big button{flex:1 1 auto;padding:0 6px;white-space:nowrap;min-width:0;text-align:center}}
       .qf-card{border:1px solid var(--line);border-radius:14px;background:#fff;padding:14px 18px 12px;margin:0 0 10px}
-      .qf-head{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding-bottom:10px;border-bottom:1px solid var(--line)}
-      .qf-head h3{margin:0;font-size:16px}
-      .qf-nav{display:flex;align-items:center;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-      .qf-nav button{all:unset;cursor:pointer;padding:0 11px;height:34px;line-height:34px;color:var(--forest);font-size:17px}.qf-nav button:hover{background:#F1F6EE}
-      .qf-nav select{border:0;border-left:1px solid var(--line);border-right:1px solid var(--line);border-radius:0;height:34px;padding:0 8px;font-size:14px;background:#fff}
       .qf-meta{font-size:12.5px;color:var(--muted)}
       .qf-r{display:flex;gap:16px;align-items:flex-start;padding:12px 0 2px;border-bottom:1px dashed #E3E8DF}
       .qf-gh{width:64px;flex:none;font-weight:700;font-size:13.5px;color:var(--forest);padding-top:3px}
@@ -610,12 +643,6 @@
       .qt-rt{flex:1;min-width:240px;display:flex;flex-direction:column;gap:4px}.qt-rt b{color:#B42318;font-size:15.5px}
       .qt-rt small{font-size:14px;color:#7A2E26}.qt-rt small span{font-weight:700}.qt-rt small em{font-style:normal;color:#A0625B;font-size:12.5px}
       .qt-ret .btn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 20px}
-      .qt-card{border:1px solid var(--line);border-radius:16px;background:#fff;padding:14px 18px;margin:0 0 12px}
-      .qt-steps{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px dashed var(--line)}
-      .qt-step{display:flex;align-items:center;gap:9px}.qt-n{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;border:2px solid #C9CFC6;color:#6B7570;font-weight:700;font-size:14px;background:#fff;flex-shrink:0}
-      .qt-step.done .qt-n{background:#1E6B34;border-color:#1E6B34;color:#fff}.qt-step.cur .qt-n{background:#2563EB;border-color:#2563EB;color:#fff}
-      .qt-l{display:flex;flex-direction:column;line-height:1.2}.qt-l b{font-size:14px;color:#3B4A42}.qt-step.cur .qt-l b{color:#2563EB}.qt-l small{font-size:11.5px;color:var(--muted)}
-      .qt-ln{width:36px;height:2px;background:#DDE2DA;flex-shrink:0}
       .qt-pill{font-size:13px;padding:5px 12px;border-radius:99px;background:#EEF0EC;color:#5E6B64;white-space:nowrap}.qt-pill.r{background:#FDECEA;color:#B42318}
       details.qt-hist{margin-top:10px}details.qt-hist summary{cursor:pointer;color:#5E6B64;font-size:14px;list-style:none}details.qt-hist summary:before{content:'▸ '}details.qt-hist[open] summary:before{content:'▾ '}
       .qt-tl{list-style:none;margin:8px 0 0;padding:0 0 0 4px}
@@ -624,11 +651,10 @@
       .qt-tl li.r:before{background:#C62828}.qt-tl li.g:before{background:#1E6B34}.qt-tl li.o:before{background:#E0A800}
       .qt-at{flex:0 0 150px;color:var(--muted);font-size:13.5px}.qt-ev{flex:1;font-size:14px;color:#3B4A42}.qt-ev em{font-style:normal;color:var(--muted)}
       .qt-tl li.r .qt-ev b{color:#B42318}.qt-ev small{display:block;margin-top:3px;color:var(--muted);font-size:13px}
-      @media (max-width:700px){.qt-ln{display:none}.qt-tl li{flex-direction:column;gap:2px}.qt-at{flex-basis:auto}}
+      @media (max-width:700px){.qt-tl li{flex-direction:column;gap:2px}.qt-at{flex-basis:auto}}
       .qs-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.qs-h .grow{flex:1}
       .qs-h b{display:block;font-size:14.5px}.qs-h small{display:block;font-size:12.5px;color:var(--muted)}
       .qs-ic{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;background:#E8EEE5;color:var(--forest);font-weight:700;flex:none}
-      .qs-sent{background:#EEF4FD;border-color:#C6D8F4}.qs-sent .qs-ic{background:#2456A6;color:#fff}.qs-sent b{color:#1E4A90}
       .qs-ok{background:#EFF8EA;border-color:#C9E4BC}.qs-ok .qs-ic{background:var(--forest);color:#fff}.qs-ok b{color:var(--forest)}
       .qs-warn{background:#FFF7EC;border-color:#F2D3A8}.qs-warn .qs-ic{background:#D98B0B;color:#fff}
       .qs-rv{background:#fff;border:2px solid #2456A6}.qs-rv .qs-ic{background:#2456A6;color:#fff}
@@ -637,7 +663,6 @@
       select.qf-sel:focus{outline:none;border-color:#2E7D32;box-shadow:0 0 0 3px rgba(46,125,50,.15)}select.qf-sel:disabled{background-color:#E6FAFA;border-color:#B9E5E5;cursor:default}select.qf-sel.ph{color:#A3ABA6}select.qf-sel option{color:#16241C}
       .qf-skipbox select.qf-sel,.qf-allwhy select.qf-sel{width:auto;min-width:240px;height:40px;font-size:14.5px}
       .qf-skipbox.need select.qf-sel{border-color:#E01010}
-      .qp-sgp{color:#9AA39D}   /* ชื่อหัวหน้า QC ที่เข้าระบบ (ยังไม่กดตรวจแล้ว) */
       .qs-rv2{background:none;border:0;padding:0;box-shadow:none}.qs-rv2 .qr-act{margin-top:0}
       .qr-hd{display:flex;align-items:flex-start;gap:16px}.qr-tt{flex:1;min-width:0}.qr-tt>b{font-size:17px;display:block}
       .qr-tt .qs-flow{margin-top:8px}
@@ -658,10 +683,21 @@
       .qs-flow{display:flex;align-items:center;gap:6px;margin-top:10px;font-size:12.5px;color:#8A968F;flex-wrap:wrap}.qs-flow i{font-style:normal}
       .qs-flow span{padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #DCE3EE}.qs-flow span.on{color:#1E4A90;border-color:#AFC6EA}.qs-flow span.ok{color:#2E7D32;border-color:#BFDDB0;background:#F1F8EC}.qs-flow span.cur{background:#2456A6;color:#fff;border-color:#2456A6}
       .qs-h+.qs-h{margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)}
+      .qp-ft{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 32px;margin-top:22px;color:#111;font-size:14.5px}
+      .qp-fl{display:flex;align-items:flex-end;gap:8px;min-height:34px;min-width:0}.qp-fl>span{white-space:nowrap}.qp-fl>span b{text-decoration:underline;text-underline-offset:3px}
+      .qp-fl>i{flex:1;min-width:0;font-style:normal;text-align:center;border-bottom:1.5px dotted #555;padding-bottom:4px;min-height:22px;line-height:1.4;overflow-wrap:anywhere}
+      .qp-fl.nt{grid-column:1/-1;margin-right:40%}.qp-fl.nt>i{text-align:left}.qp-fl.an>i{color:#1A2B6D}.qp-fl:nth-child(5){grid-column:1}.qp-fl img{display:block;margin:0 auto -2px;max-height:52px;max-width:90%}
+      .qp-sb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--forest);background:#fff;color:var(--forest);font-size:13.5px;font-weight:600;line-height:32px;white-space:nowrap}.qp-sb:hover{background:#F1F6EE}.qp-sb.del{border-color:#D9DED7;color:#B42318}.qp-sb:focus-visible{outline:2px solid #2E7D32;outline-offset:2px}
+      #rvPop .qrv .tg{white-space:nowrap;flex:none}@media (max-width:640px){#rvPop .qrv .ft{padding:12px 14px;gap:8px}#rvPop .qrv .ft .btn{flex:1 1 auto;min-width:0;min-height:48px;justify-content:center;text-align:center;padding:0 10px;font-size:14.5px;white-space:nowrap}#rvPop .qrv .bd{padding:12px 14px 16px}#rvPop .qrv .gh{gap:8px;padding:10px 12px}#rvPop .qrv .rvedit{padding:0 11px}}
+      #v-qc tr.qx-rowv{cursor:pointer}#v-qc tr.qx-rowv:hover td:not(.qx-gray){background:#F1F6EE}
+      #rvPop .qrv .rc.jump .rv{border-color:var(--forest);box-shadow:0 0 0 2px rgba(8,47,36,.18)}#rvPop .qrv .qrn{padding:10px 14px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
+      body.qcdock #v-qc{margin-right:412px}@media (max-width:820px){body.qcdock #v-qc{margin-right:0;margin-bottom:60vh}html.qx-role #qcPop.dock{padding:0;align-items:flex-end;justify-content:stretch}html.qx-role #qcPop.dock .box{width:100%;height:58vh;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18)}html.qx-role #qcPop.hv-chk .ft{flex-wrap:wrap}html.qx-role #qcPop.hv-chk .ft .btn{flex:1 1 auto;justify-content:center}}
+      #v-qc .latebox[hidden]{display:none}
+      .qp-fl input{all:unset;box-sizing:border-box;width:100%;font-size:14.5px;color:#111}.qp-fl input::placeholder{color:#9AA39D}.qp-fl i:has(input:focus){border-bottom-color:#2E7D32;background:#F6FAF4}
+      @media (max-width:700px){.qx-doc .qp-ft{grid-template-columns:minmax(0,1fr)}.qx-doc .qp-fl.nt{grid-column:auto;margin-right:0}.qx-doc .qp-fl.an{flex-wrap:wrap}.qx-doc .qp-fl.an>i{min-width:120px}.qx-doc .qp-sb{margin-left:auto}}
       .qp-of{text-align:right;font-size:12px;color:#444;margin-top:6px}
       .qs-next{margin-top:8px;font-size:13px;color:#1E4A90;font-weight:600}
       .qs-ok .qs-h+.qs-h{margin-top:10px;padding-top:10px;border-top:1px dashed #C9E4BC}
-      .qs-retnote{padding:8px 12px;margin:0 0 10px;border-radius:10px;background:#FDECEA;color:#A3271C;font-size:13.5px}.qs-retnote small{display:block;color:#B4594F;font-size:12px}
       .qs-kpi{display:flex;gap:10px;margin-left:auto}.qs-kpi span{display:flex;flex-direction:column;align-items:center;padding:6px 14px;border-radius:10px;background:#F4F6F3;font-size:11.5px;color:var(--muted)}
       .qs-kpi b{font-size:18px;color:var(--ink)}.qs-kpi .bad b{color:#E01010}
       .qs-act{display:flex;gap:10px;align-items:stretch;margin-top:12px;flex-wrap:wrap}
@@ -695,11 +731,6 @@
       .qsg textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
       .qs-part{color:#A86400!important;font-weight:600}
       .qsg-f{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
-      .qp-sgs{display:flex;justify-content:flex-end;gap:40px;margin-top:22px;color:#111}
-      .qp-sg{width:220px;text-align:center;font-size:13px}
-      .qp-sgi{height:58px;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px dotted #555}
-      .qp-sgi img{max-height:58px;max-width:210px}.qp-sgt{font-style:italic;font-size:17px;color:#1A2B6D;padding-bottom:4px}
-      .qp-sgn{margin-top:4px}.qp-sgb{display:inline-block;width:130px}.qp-sgr{font-weight:600}.qp-sgd{font-size:12px;color:#444}
       .qd{display:flex;flex-direction:column;gap:16px}
       .qd-hero .grow{flex:1}
       .qk-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
@@ -815,14 +846,9 @@
       .qd-hero{display:flex;align-items:flex-end;gap:16px}.qd-hero small{font-size:13px;color:var(--muted)}
       .qd-hero h2{margin:2px 0 4px;font-size:30px;color:var(--forest);letter-spacing:-.5px}.qd-hero p{margin:0;color:var(--muted);font-size:14px}
       .ql-st{grid-template-columns:repeat(4,minmax(0,1fr))}@media (max-width:1100px){.ql-st{grid-template-columns:repeat(2,minmax(0,1fr))}}
-      .ql-pick{border:1px solid var(--line);border-radius:12px;padding:10px 12px;font:inherit;font-size:15px;background:#fff;min-width:170px}
       .htb tr:has(.ql-nm) td:last-child{position:sticky;right:0;background:#fff}
       .htb td.ql-nm{white-space:normal;min-width:220px}.htb td.ql-nm small{display:block;margin-top:1px;font-size:13.5px}:is(#v-qcdocs,#v-qcreview) .htb .hst{background:none;padding:0;border-radius:0;font-size:14.5px}
       :is(#v-qcdocs,#v-qcreview) .hpanel.hpanel{border-radius:18px}html.qx-role .top h1{margin-right:auto}
-      .htb td.ql-stt .qd-note{white-space:normal;max-width:210px}
-      .htb .qi-x{display:inline}.htools .qd-new{margin-left:0}
-      .qd-new{all:unset;display:inline-flex;align-items:center;white-space:nowrap;cursor:pointer;margin-left:auto;height:46px;padding:0 22px;border-radius:14px;background:var(--accent,#C5EB6A);color:var(--forest);font-weight:700;font-size:15px}
-      .qd-new:hover{filter:brightness(.96)}
       .qd-cards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
       .qd-card.ret{background:#FFF3F1;border-color:#F0C4BE}.qd-card.ret .qd-n,.qd-card.ret .qd-ct{color:#B3261E}.qd-card.ret.on{outline-color:#B3261E}
       @media (max-width:1250px){ .qd-cards{grid-template-columns:repeat(2,minmax(0,1fr))} }
@@ -953,13 +979,6 @@
       .qp-f{display:flex;justify-content:space-between;font-size:12px;color:#111;margin-top:6px;font-family:var(--mono,monospace)}
       table.qx tr.qx-spec td.qx-spl{z-index:3;background:#CCCCFF;font-weight:600;font-size:12.5px}
       .qr-page{padding:20px 22px 0}
-      .qi-box{max-width:420px!important}.qi-m{display:flex;align-items:center;justify-content:space-between}.qi-m b{font-size:17px;color:var(--ink)}
-      .qi-m button,.qi-c button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;place-items:center;height:44px;border-radius:10px;position:relative}.qi-m button{width:44px;font-size:24px;color:var(--ink)}
-      .qi-c{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}.qi-c span{text-align:center;font-size:13px;color:var(--muted);padding-bottom:4px}.qi-c button{font-size:15.5px;color:var(--ink)}
-      .qi-m button:hover,.qi-c button:hover{background:#F1F5EE}.qi-c .now{font-weight:700;box-shadow:inset 0 0 0 1px var(--line)}.qi-c .on,.qi-c .on:hover{background:var(--forest);color:#fff;font-weight:700;box-shadow:none}
-      .qi-m button:disabled,.qi-c button:disabled{color:#C3CAC2;cursor:default;background:none}.qi-m button:focus-visible,.qi-c button:focus-visible{outline:2px solid var(--focus);outline-offset:1px}
-      .qi-c .doc:after,.qi-k i{content:'';width:6px;height:6px;border-radius:50%;background:#4C9A3B}.qi-c .doc:after{position:absolute;bottom:5px;left:calc(50% - 3px)}.qi-c .on.doc:after{background:#B9EC5A}
-      .qi .qi-k{display:flex;align-items:center;gap:8px;margin:0;font-size:13.5px;color:var(--muted)}
       .rsp-top,.rsp-nm{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:14px}.rsp-top .grow{flex:1}
       .rsp-top label,.rsp-nm label{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}
       .rsp-top select,.rsp-r select{height:42px;padding:0 10px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14.5px;background:#fff;color:var(--ink)}.rsp-top select{min-width:170px;max-width:300px}
@@ -994,12 +1013,8 @@
       .qr-setx:hover{color:#C62828;background:#FDECEA}.qr-setx.sure{color:#fff;background:#C62828;font-size:12px;font-weight:600}
       table.qx td.qx-chg:not(.qx-bad){background:#FFFDC2 !important}
       table.qx td .qx-was{display:block;font-size:10.5px;line-height:1.15;color:#8a6d00;font-weight:500;white-space:nowrap}
-      .qs-why{height:40px;min-width:240px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font:inherit;font-size:14px}
       .qx-hdedit{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#FFF4D6;border:1px solid #E0A21B;color:#6b4a00;font-size:14px}
-      .qx-ro{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:#EEF3FB;border:1px solid #C9D8EE}
-      .qx-ro .qx-roi{display:flex;align-items:center;gap:8px;color:#1D3F8F}.qx-ro .qx-roi small{color:var(--muted);font-size:12.5px}
       .htb .hst.ret{background:#FDECEA;color:#C62828}
-      .htb .qd-note{display:block;margin-top:4px;font-size:12px;color:var(--muted)}
       .htb .hico:disabled{opacity:.4;cursor:not-allowed}
       .qr-new{all:unset;box-sizing:border-box;cursor:pointer;min-height:44px;padding:0 16px;display:grid;place-items:center;border:1.5px dashed #9CC48A;border-radius:12px;color:var(--forest);font-weight:600;font-size:14px}
       .qr-new:hover,.qr-new.on{background:#F1FADF;border-style:solid}
@@ -1078,11 +1093,12 @@
     const focusF = (k, sel) => { const i = fIn(k); if (i){ i.focus(); if (sel) try { i.select(); } catch(e){} } };
     const fInputs = () => [...el.querySelectorAll('input[data-fk]:not(:disabled),select[data-fk]:not(:disabled)')];
     const go = (h, k) => { if (isFuture(qcDate, h)){ toast('ยังไม่ถึงเวลา กรอกไม่ได้'); return; } if (!canEdit(qcDate)) return; selH = h; qG = k && CI[k]!=null ? COLS[CI[k]].g : ''; page(el); focusF(k || (fInputs()[0] || {}).dataset?.fk, true); };
-    const markDirty = () => { const n = el.querySelector('#qfDirty'), dr = getDraft(qcDate, selH), v = vals(qcDate, selH);
+    const markDirty = () => { { const b = el.querySelector('#qcWhy'); if (b && !isPast(qcDate, selH)) b.hidden = !whyNeed(qcDate, selH).edits.length; } const n = el.querySelector('#qfDirty'), dr = getDraft(qcDate, selH), v = vals(qcDate, selH);
       if (n) n.innerHTML = COLS.some(c=>(dr[c.k] ?? '') !== (v[c.k] ?? '')) ? '<span class="qf-dirty">● มีค่าที่ยังไม่บันทึก</span>' : ''; };
 
     /* พิมพ์ในฟอร์ม: เก็บลง draft + ตรวจเกณฑ์ทันที (ยังไม่บันทึก) */
     el.addEventListener('input', e=>{
+      if (e.target.dataset && e.target.dataset.qcrs!==undefined){ whyTx[dk(qcDate, selH)] = e.target.value; el.querySelector('#qcWhy').classList.remove('err'); return; }
       const wg = e.target.dataset && e.target.dataset.qcwhyin;
       if (wg){ const t = e.target.value.trim(); setWhy(wg, t);
         e.target.closest('.qf-skipbox').classList.toggle('need', !(t && num(t)==null));
@@ -1145,7 +1161,7 @@
     function saveForm(){
       const d = qcDate, h = selH;
       if (!h || isFuture(d, h)){ toast('ยังไม่ถึงเวลา กรอกไม่ได้'); return; }
-      if (!canEdit(d)){ toast(isHead() ? 'แก้ได้เฉพาะใบที่รออนุมัติ' : 'เอกสารนี้ส่งตรวจแล้ว แก้ไขไม่ได้'); return; }
+      if (!canEdit(d)){ toast(isHead() ? 'แก้ได้เฉพาะใบที่รออนุมัติ' : 'หัวหน้าแผนก QC อนุมัติแล้ว แก้ไขไม่ได้'); return; }
       const hi = HOURS.indexOf(h), r = docRow(d, h), dr = getDraft(d, h), cur = vals(d, h), map = {};
       const need = GRPS.find(g=>numCols(g, hi, r).length && skip[sk(d, h, g)] && !noteOf(g, dr, hi, r));
       if (need){ toast(`${need}: เลือกเหตุผลที่ไม่ได้ตรวจก่อนบันทึก`); const b = el.querySelector(`[data-qcwhyin="${need}"]`); if (b) b.focus(); return; }
@@ -1163,36 +1179,38 @@
       /* แก้ค่าที่บันทึกแล้ว: บังคับใส่เหตุผลก่อนบันทึก (เก็บในประวัติการแก้ไขผล QC) */
       const edits = Object.keys(map).filter(k=>(isHead() || has(cur[k])) && String(cur[k] ?? '') !== String(map[k]));
       const whyRow = k => ({ f:`${COLS[CI[k]].g} ${plain(COLS[CI[k]].h)}`, from: has(cur[k]) ? String(cur[k]) : 'ว่าง', to: map[k]==='' ? 'ว่าง' : String(map[k]) });
-      const save2 = lateWhy => { if (!edits.length) return commit(null, lateWhy);
-        askWhy(edits.map(whyRow), why => commit(why, lateWhy)); };
-      /* กรอกค่าครั้งแรกหลังหมดชั่วโมงนั้น: บังคับใส่เหตุผลก่อน (เก็บในประวัติการบันทึกย้อนหลัง) · มีทั้งกรอกใหม่และแก้ค่าเดิม = ถามทีละเรื่อง แล้วบันทึกพร้อมกัน */
-      const lt = lateKeys(d, h, map);
-      if (lt.length) return askWhy(lt.map(whyRow), save2, true, edits.length);
-      save2();
+      /* กรอกครั้งแรกหลังหมดชั่วโมงนั้น / แก้ค่าเดิม: ต้องใส่เหตุผลในกล่องเหลืองก่อน (เก็บในประวัติ) */
+      const late = lateKeys(d, h, map), rs = String(whyTx[dk(d, h)] || '').replace(/\s+/g, ' ').trim();
+      if ((late.length || edits.length) && !rs){ const b = el.querySelector('#qcWhy'); b.hidden = false; b.classList.add('err'); b.scrollIntoView({ block:'center', behavior:'smooth' }); b.querySelector('input').focus({ preventScroll:true });
+        return toast(edits.length ? 'ใส่หมายเหตุการแก้ไขก่อน' : 'บันทึกย้อนหลัง: ระบุเหตุผลก่อน'); }
+      const w = rs ? { cat: rs, note: '' } : null;
+      reviewPop(d, h, dr, late, edits.map(whyRow), rs, () => { delete whyTx[dk(d, h)]; commit(edits.length ? w : null, late.length ? w : null); });
     }
-    /* หน้าต่างใส่เหตุผล (แก้ไข / บันทึกย้อนหลัง) · rows = [{ f, from, to }] · ช่องเดียว = แถวละข้อมูล · หลายช่อง = ตารางรายการ */
-    function askWhy(rows, done, late, more){
-      const at = nowIso(), one = rows.length===1 ? rows[0] : null, kv = (k, v) => `<tr><th>${k}</th><td>${v}</td></tr>`, B = v => `<b>${esc(v)}</b>`;
-      const info = [ one ? kv('รายการ', esc(one.f)) : '', kv(late ? 'ชั่วโมงที่ตรวจ' : 'ชั่วโมง', `${esc(selH)} น. · ${dmy(qcDate)}`),
-        one ? (late ? kv('ค่าที่กรอก', B(one.to)) : kv('ค่าเดิม', B(one.from)) + kv('ค่าใหม่', B(one.to))) : '',
-        kv(late ? 'วันที่บันทึก' : 'วันที่แก้ไข', elogTime(at)), late ? kv('ล่าช้า', lateBy(qcDate, selH, at)) : '' ].join('');
-      const list = one ? '' : `<table class="why-t"><thead><tr><th>รายการ (${rows.length} ช่อง)</th>${late ? '<th>ค่าที่กรอก</th>' : '<th>ค่าเดิม</th><th>ค่าใหม่</th>'}</tr></thead>
-        <tbody>${rows.map(r=>`<tr><td>${esc(r.f)}</td>${late ? '' : `<td>${esc(r.from)}</td>`}<td>${B(r.to)}</td></tr>`).join('')}</tbody></table>`;
-      const p = popOpen(`<div class="hd"><h3>${late ? 'บันทึกย้อนหลัง' : 'เหตุผลที่แก้ไข'}</h3><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
-        <div class="bd"><div class="why-s"><h4>${late ? 'ข้อมูลการบันทึกย้อนหลัง' : 'ข้อมูลการแก้ไข'}</h4><table class="why-t"><tbody>${info}</tbody></table>${list}</div>
-          ${whyPickHtml('qWhy', late)}</div>
-        <div class="ft"><button class="btn" data-hclose>ยกเลิก</button><button class="btn primary" data-qwhyok>${more ? 'ต่อไป' : 'บันทึก'}</button></div>`);
-      if (!p) return;
-      p.querySelector('.box').classList.add('why-pop');
-      const get = whyPickBind(p, late), ok = () => { const w = get(); if (!w) return; popClose(); done(w); if (!late) toast('บันทึกการแก้ไขแล้ว'); };
-      p.querySelector('[data-qwhyok]').onclick = ok;
-      setTimeout(()=>{ const c = p.querySelector('.why-chip input'); if (c) c.focus({ preventScroll:true }); }, 30);
+    /* ตรวจสอบข้อมูลก่อนบันทึก (23/12): หน้าต่างเดียวกับของพนักงาน (js/operator/entry-review.js ใช้ #rvPop และสไตล์ชุดเดียวกัน) */
+    function reviewPop(d, h, dr, late, edits, rs, done){
+      const pen = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>';
+      const { grp, total, filled, miss, bad } = rowGrps(d, h, dr, g=>`<button class="rvedit" data-rq="${esc(g)}">${pen}แก้ไข</button>`);
+      const chg = edits.length ? `<div class="grp rchg"><div class="gh">ค่าที่จะแก้ ${edits.length} ช่อง</div><table><thead><tr><th>ช่อง</th><th>ค่าเดิม</th><th></th><th>ค่าใหม่</th></tr></thead><tbody>${edits.map(x=>`<tr><td>${esc(x.f)}</td><td>${esc(x.from)}</td><td class="ar">→</td><td><b>${esc(x.to)}</b></td></tr>`).join('')}</tbody></table></div>` : '';
+      const p = document.getElementById('rvPop');
+      p.innerHTML = `<div class="box qrv" role="dialog" aria-modal="true" aria-labelledby="qrvT">
+        <div class="hd"><h3 id="qrvT">ตรวจสอบข้อมูลก่อนบันทึก</h3><p>ชั่วโมง ${h} – ${slotEnd(h)} · วันผลิต ${fmtDate(d)}${late.length ? ` · บันทึกย้อนหลัง ล่าช้า ${lateBy(d, h, nowIso())}` : ' · ตรวจให้ถูกต้องแล้วกดยืนยัน'}</p></div>
+        <div class="bd"><div class="rban ${bad ? 'bad' : miss ? 'miss' : 'ok'}"><span class="ri">${bad || miss ? '!' : '✓'}</span><div class="rt"><b>${bad ? `มีค่าเกินเกณฑ์ ${bad} ช่อง` : miss ? `ยังไม่กรอก ${miss} ช่อง` : 'ข้อมูลครบ พร้อมบันทึก'}</b><span>กรอกแล้ว ${filled}/${total} ช่อง · ยังไม่กรอก ${miss} · เกินเกณฑ์ ${bad}</span></div></div>
+          ${late.length || edits.length ? `<div class="alert">${edits.length ? 'หมายเหตุการแก้ไข' : 'เหตุผลที่บันทึกย้อนหลัง'}: ${esc(rs)} · โดย ${esc(me().name)}</div>` : ''}${chg}${grp}</div>
+        <div class="ft"><button class="btn big" data-rqx>‹ กลับไปแก้ไข</button><button class="btn big primary" data-rqok>ยืนยันบันทึกข้อมูล</button></div></div>`;
+      const close = () => { p.classList.add('hide'); p.innerHTML = ''; p.onclick = null; document.removeEventListener('keydown', key); };
+      const key = e => { if (e.key==='Escape') close(); };
+      document.addEventListener('keydown', key);
+      p.onclick = e => {
+        if (e.target===p || e.target.closest('[data-rqx]')) return close();
+        const g = e.target.closest('[data-rq]'); if (g){ qG = g.dataset.rq; close(); page(el); const f = fInputs()[0]; if (f) f.focus(); return; }
+        if (e.target.closest('[data-rqok]')){ close(); done(); } };
+      p.classList.remove('hide'); p.querySelector('.bd').scrollTop = 0;
+      p.querySelector('[data-rqok]').focus({ preventScroll:true });
     }
 
     el.addEventListener('toggle', e=>{ const t = e.target; if (t.dataset && t.dataset.qthist) hOpen[t.dataset.qthist] = t.open; }, true);
+    el.addEventListener('input', e=>{ if (e.target.dataset && e.target.dataset.qcnote!==undefined && canEdit(qcDate)){ const q = store.qc.note = store.qc.note || {}, v = e.target.value; if (v.trim()) q[qcDate] = v; else delete q[qcDate]; save(); } });   // หมายเหตุท้ายเอกสาร: เก็บทันทีที่พิมพ์
     el.addEventListener('change', e=>{
-      if (e.target.id==='qcDate'){ qcDate = e.target.value; selH = ''; qG = ''; rEdit = null; return page(el); }
-      if (e.target.id==='qcHour') return go(e.target.value);
       if (e.target.matches && e.target.matches('select[data-fk]')) e.target.classList.toggle('ph', !e.target.value);
       const ws = e.target.closest && e.target.closest('[data-qcwhysel]');
       if (ws){ const g = ws.dataset.qcwhysel, v = ws.value; if (!v) return;
@@ -1209,25 +1227,30 @@
       const nb = el.querySelector('.qf-next[data-qcg]'); if (nb){ nb.click(); return; }
       saveForm();
     });
-    document.addEventListener('click', e=>{ if (e.target.closest('.nav a')) qcRO = false; }, true);   // เข้าจากเมนู = หน้ากรอกปกติ
+    document.addEventListener('click', e=>{ const a = e.target.closest('.nav a'); if (a){ qcMode = ''; if (a.dataset.go==='qc' && store.login && !isHead()){ qcDate = curSlot().date; selH = ''; } } }, true);   // เข้าจากเมนู = หน้ากรอกของวันนี้
+    /* เลือกชั่วโมง: กดนอกกล่อง / Esc = ปิด */
+    const dd = open => { const x = document.getElementById('qcHrDd'); if (!x) return; x.querySelector('.hxl').hidden = !open; x.querySelector('.hxs').setAttribute('aria-expanded', open);
+      if (open){ const o = x.querySelector('[aria-selected="true"]'); if (o) o.scrollIntoView({ block:'nearest' }); } };
+    document.addEventListener('click', e=>{ if (!e.target.closest('#qcHrDd')) dd(false); });
+    document.addEventListener('keydown', e=>{ if (e.key==='Escape' && e.target.closest && e.target.closest('#qcHrDd')){ dd(false); document.querySelector('#qcHrDd .hxs').focus(); } });
     el.addEventListener('click', e=>{
-      if (e.target.closest('[data-qcedit]')){ qcRO = false; return setView('qc'); }
+      if (e.target.closest('[data-qcedit]')){ qcMode = 'edit'; selH = ''; return setView('qc'); }
+      if (e.target.closest('[data-qmchk]')) return qmChk(qcDate);
+      if (isQM()){ const tr = e.target.closest('.qx-paper tr[data-qhr]'); if (tr){ if (!hasRow(qcDate, tr.dataset.qhr)) return; return qmRow(qcDate, tr.dataset.qhr, (e.target.closest('td') || {}).dataset?.qkk); } }
+      const sn = e.target.closest('[data-qcsign],[data-qcunsign]'); if (sn){ const id = sn.dataset.qcsign || sn.dataset.qcunsign, a = store.qc.sign = store.qc.sign || {}, o = a[qcDate] = a[qcDate] || {}, y = window.scrollY; if (!canEdit(qcDate)) return;
+        if (sn.dataset.qcsign){ if (o[id]) return; o[id] = { by:me().name, uid:me().id, at:nowIso() }; } else if ((o[id] || {}).uid===me().id) delete o[id];
+        save(); page(el); window.scrollTo(0, y); return toast(sn.dataset.qcsign ? `เซ็นชื่อ ${me().name} แล้ว` : 'ลบชื่อแล้ว'); }
+      if (e.target.closest('[data-qcfull]')){ qcMode = 'doc'; return setView('qc'); }
+      if (e.target.closest('[data-qcdd]')) return dd(document.querySelector('#qcHrDd .hxl').hidden);
+      if (e.target.closest('[data-qcnow]')){ qcDate = curSlot().date; selH = ''; qG = ''; return page(el); }
+      const hr = e.target.closest('[data-qchour]'); if (hr) return go(hr.dataset.qchour);
       if (e.target.closest('[data-qcpdf]')) return isHead() ? qcPrint(qcDate) : undefined;
       if (e.target.closest('[data-qcxlsx]')) return isHead() ? qcXlsx(qcDate).catch(err=>{ console.error(err); toast('ส่งออก Excel ไม่สำเร็จ'); }) : undefined;
-      if (e.target.closest('[data-qcback]')){ qcRO = false; return setView(isHead() ? 'qcreview' : 'qcdocs'); }   // QC → เอกสาร QC · หัวหน้า → หน้ารอตรวจของตัวเอง
-      if (e.target.closest('[data-qtfix]')){ const n = el.querySelector('#qsNote'), t = el.querySelector('.qx-hdedit') || el.querySelector('.qf-card') || n;
-        if (t) t.scrollIntoView({ behavior:'smooth', block:'center' }); if (n && isHead()) setTimeout(()=>n.focus(), 300); return; }
+      if (e.target.closest('[data-qcback]')){ if (isEdit(qcDate)){ qcMode = 'doc'; return setView('qc'); } return setView(isHead() ? 'qcreview' : 'qcdocs'); }   // หน้ากรอก → เอกสารของวันนั้น → รายการ
       const sa = e.target.closest('[data-qsact]'); if (sa){ const t = sa.dataset.qsact, d = qcDate;
         if (t==='sent'){ const w = canSubmit(d); if (w){ toast(w); return; }
           const g = gaps(d); if (g.length){ sendBox(d, g, () => page(el)); return; }
           subAct(d, 'sent'); toast('ส่งเอกสารให้หัวหน้าแผนก QC แล้ว'); }
-        if (t==='recall'){ const w = el.querySelector('#qsWhy'), why = w ? w.value.trim() : '';
-          if (!why){ toast('ใส่เหตุผลที่แก้ไขก่อน'); if (w) w.focus(); return; }
-          subAct(d, 'recall', why); toast('ดึงเอกสารกลับมาแก้แล้ว · แก้เสร็จกด “ส่งอีกครั้ง”'); }
-        if (t==='final'){ signBox(d, (el.querySelector('#qsNote') || {}).value || '', () => page(el), t); return; }
-        if (t==='returned'){ const n = (el.querySelector('#qsNote') || {}).value || ''; 
-          if (!n.trim()){ toast('ใส่ความเห็นก่อนตีกลับ'); const a = el.querySelector('#qsNote'); if (a){ a.focus(); a.classList.add('need'); } return; }
-          subAct(d, t, n.trim()); toast(rt().ret + ' แล้ว'); }
         return page(el); }
       const md = e.target.closest('[data-qcmode]'); if (md){ const [g, m] = md.dataset.qcmode.split('|'); setMode(g, m==='on'); page(el);
         if (m==='off'){ const b = el.querySelector(g==='*' ? '.qf-allwhy, .qf-skipbox' : `[data-qcwhyin="${g}"]`); if (b) b.closest('.qf-r, .qf-allwhy, .qf-sum')?.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
@@ -1236,8 +1259,7 @@
       const sg = e.target.closest('[data-qcg]'); if (sg){ qG = sg.dataset.qcg; page(el); const f = fInputs()[0]; if (f) f.focus(); el.querySelector('.qs-top')?.scrollIntoView({ block:'nearest', behavior:'smooth' }); return; }
       if (e.target.closest('[data-qcsave]')) return saveForm();
       if (e.target.closest('[data-qcsample]')) return sample();
-      if (e.target.closest('[data-qcreset]')){ delete draft[dk(qcDate, selH)]; GRPS.forEach(g=>{ delete skip[sk(qcDate, selH, g)]; delete bak[sk(qcDate, selH, g)]; }); delete smp[dk(qcDate, selH)]; return page(el); }
-      const stp = e.target.closest('[data-qcstep]'); if (stp) return go(stepHour(qcDate, selH, +stp.dataset.qcstep));
+      if (e.target.closest('[data-qcreset]')){ delete whyTx[dk(qcDate, selH)]; delete draft[dk(qcDate, selH)]; GRPS.forEach(g=>{ delete skip[sk(qcDate, selH, g)]; delete bak[sk(qcDate, selH, g)]; }); delete smp[dk(qcDate, selH)]; return page(el); }
       const g = e.target.closest('[data-qcgo]'); if (g){ setView('docs'); return viewDoc(g.dataset.qcgo.split('|')[0]); }   // ไปกรอก pHQC ที่เอกสาร WIP1
       const row = e.target.closest('[data-qcsel]'); if (row){   /* กดช่องในตาราง → ไปชั่วโมงนั้น แล้วเด้งเข้าช่องกรอกของคอลัมน์นั้นเลย */
         const cell = e.target.closest('[data-qck]'), k = cell && cell.dataset.qck;
@@ -1297,10 +1319,10 @@
 
   /* ---------- ส่งเอกสารให้หัวหน้าแผนก QC อนุมัติ ----------
      store.qc.sub['YYYY-MM-DD'] = { st:'sent'|'final'|'returned', by, at, rvBy, rvAt, note, hist:[{t, by, at, note}] }
-     sent / approved = ล็อก QC แก้ไม่ได้ · returned = QC แก้แล้วส่งใหม่ได้ · QC ดึงกลับมาแก้ได้ระหว่างรอตรวจ */
+     sent = รออนุมัติ QC ยังแก้ได้เลย ไม่ต้องส่งใหม่ (23/12) · final = ล็อก · returned = QC แก้แล้วส่งใหม่ · recall = ใบเก่าที่เคยดึงกลับมาแก้ */
   const subs = () => { store.qc = store.qc || {}; return store.qc.sub = store.qc.sub || {}; };
   const subOf = d => subs()[d] || null;
-  const isLocked = d => { const x = subOf(d); return !!x && ['sent','approved','checked','final'].includes(x.st); };
+  const isLocked = d => { const x = subOf(d); return !!x && ['approved','checked','final'].includes(x.st); };   // ส่งแล้ว (sent) QC ยังแก้ได้จนกว่าหัวหน้าแผนก QC จะอนุมัติ
   const isQH = () => myRole().id==='qh', isQM = () => myRole().id==='qm', isOF = () => myRole().id==='ad', isHead = () => isQH() || isQM() || isOF();
   /* ขั้นตอน: QC ส่ง (sent: รอหัวหน้าแผนก QC) → หัวหน้าแผนก QC เซ็นอนุมัติ (final) · ตีกลับ = กลับไป QC โดยตรง
      หัวหน้า QC / Office ไม่มีขั้นตรวจแล้ว: ดูได้ทุกใบ และแก้ค่าได้ระหว่างรออนุมัติ (ต้องเลือกเหตุผลทุกครั้ง) */
@@ -1310,7 +1332,7 @@
       n++; x.st0 = x.st; const b = x.back; x.back = null;
       if (b) Object.assign(x, { st:'returned', recall:false, rvBy:b.by, rvAt:b.at, retRole:b.role, note:b.note || '' }); else x.st = 'sent'; });
     if (n) save(); }
-  const headEdit = d => isHead() && (subOf(d) || {}).st === waitKey();
+  const headEdit = d => isHead() && !isQM() && (subOf(d) || {}).st === waitKey();
   const canEdit = d => isHead() ? headEdit(d) : !isLocked(d);
   const AT = { sent:'หัวหน้าแผนก QC' };
   const RT0 = { wait:'รออนุมัติ', done:'อนุมัติแล้ว', dn:['final'], ret:'ตีกลับให้ QC แก้ไข' };
@@ -1335,7 +1357,7 @@
     const x = subs()[d] = subs()[d] || { hist:[] }, at = nowIso(), by = me().name, role = me().role;
     x.hist = x.hist || []; x.hist.push({ t: t==='returned' ? 'ret_qc' : t, by, at, note: note || '' });
     const clr = (...ks) => ks.forEach(k=>{ x[k] = ''; });
-    if (t==='sent'){ x.st = 'sent'; x.by = by; x.at = at; x.partial = null; x.back = null; clr('sig','rvBy','rvAt','ofBy','ofAt','ofNote','mgBy','mgAt','mgSig','mgNote'); }
+    if (t==='sent'){ delete x.retHs; x.st = 'sent'; x.by = by; x.at = at; x.partial = null; x.back = null; clr('sig','rvBy','rvAt','ofBy','ofAt','ofNote','mgBy','mgAt','mgSig','mgNote'); }
     if (t==='recall'){ x.st = 'returned'; x.recall = true; x.note = note || ''; x.rvBy = by; x.rvAt = at; x.retRole = ''; x.back = null;
       clr('sig','ofBy','ofAt','ofNote','mgBy','mgAt','mgSig','mgNote');   // แก้หลังส่ง = ต้องผ่านการตรวจใหม่ทุกขั้น
       if (!x.snap) x.snap = JSON.parse(JSON.stringify(qs()[d] || {})); }   // ค่าตอนส่งครั้งแรก
@@ -1343,39 +1365,39 @@
     if (t==='returned'){ x.st = 'returned'; x.recall = false; x.rvBy = by; x.rvAt = at; x.note = note || ''; x.retRole = role; x.back = null; clr('sig','ofBy','ofAt','mgBy','mgAt','mgSig'); }   // → กลับไป QC
     save(); updRvBadge();
   }
-  const HT = { sent:'QC ส่งเอกสาร', recall:'QC ดึงกลับมาแก้', approved:'หัวหน้า QC ตรวจแล้ว · ส่ง Office', checked:'Office ตรวจรับ · ส่งหัวหน้าแผนก QC', final:'หัวหน้าแผนก QC เซ็นอนุมัติ',
-    returned:'ตีกลับ', ret_qc:'ตีกลับให้ QC', ret_qh:'หัวหน้า QC ตีกลับให้ QC', ret_ad:'Office ตีกลับให้หัวหน้า QC', ret_qm:'หัวหน้าแผนก QC ตีกลับให้ Office' };
+  const HT = { sent:'QC ส่งเอกสาร', recall:'QC ดึงกลับมาแก้', approved:'หัวหน้า QC ตรวจแล้ว · ส่ง พนักงานสำนักงาน', checked:'พนักงานสำนักงาน ตรวจรับ · ส่งหัวหน้าแผนก QC', final:'หัวหน้าแผนก QC เซ็นอนุมัติ',
+    returned:'ตีกลับ', ret_qc:'ตีกลับให้ QC', ret_qh:'หัวหน้า QC ตีกลับให้ QC', ret_ad:'พนักงานสำนักงาน ตีกลับให้หัวหน้า QC', ret_qm:'หัวหน้าแผนก QC ตีกลับให้ พนักงานสำนักงาน' };
   /* ---------- เอกสารตีกลับ (แบบหน้า "ตรวจและติดตามเอกสาร"): แถบแดงตีกลับ + ปุ่มแก้ไข · ขั้นตอน 2 ขั้น · ประวัติเอกสารเป็นเส้นเวลา ---------- */
   const isRetT = t => t==='returned' || /^ret_/.test(t);
   const STEPS = [['QC บันทึก', 'returned'], ['หัวหน้าแผนก QC อนุมัติ', 'sent']];
   /* ตีกลับล่าสุดของใบนี้: ไปถึง QC (st=returned) หรือย้อนไปขั้นก่อนหน้า (x.back) · ไม่นับ QC ดึงกลับมาแก้เอง */
   function retInfo(x){
     if (!x) return null;
-    if (x.st==='returned' && !(x.recall || x.note==='QC ดึงกลับมาแก้ไข')) return { to:'QC', by:x.rvBy, role:x.retRole || 'หัวหน้า', at:x.rvAt, note:x.note };
+    if (x.st==='returned' && !(x.recall || x.note==='QC ดึงกลับมาแก้ไข')) return { to:'QC', by:x.rvBy, role:x.retRole || 'หัวหน้า', at:x.rvAt, note:x.note, hs:x.retHs };
     if (x.back && AT[x.st]) return { to:AT[x.st], by:x.back.by, role:x.back.role, at:x.back.at, note:x.back.note };
     return null; }
   const OKI = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>';
   const isRecall = x => !!x && x.st==='returned' && (x.recall || x.note==='QC ดึงกลับมาแก้ไข');
-  /* แถบแดงตีกลับ (อยู่เหนือขั้นตอน) · ปุ่มแก้ไขเฉพาะคนที่ใบนี้อยู่ขั้นของตัวเอง */
-  function retBan(d, ro){
+  /* แถบแดงตีกลับ (อยู่เหนือขั้นตอน) */
+  function retBan(d){
     const x = subOf(d), r = retInfo(x); if (!r) return '';
-    const fix = ro ? '' : !isHead() && x.st==='returned' ? 'แก้ไขผลตรวจ' : '';
-    return `<div class="qt-ret"><div class="qt-rt"><b>↩ ตีกลับให้ ${esc(r.to)} · ${tlAt(r.at)}</b><small><span>หมายเหตุที่ตีกลับ:</span> ${esc(r.note || '–')} <em>· โดย ${esc(r.by || '–')} (${esc(r.role || '')})</em></small></div>
-        ${fix ? `<button class="btn primary" data-qtfix>${OKI}${esc(fix)}</button>` : ''}</div>`; }
+    return `<div class="qt-ret"><div class="qt-rt"><b>↩ ตีกลับให้ ${esc(r.to)} · ${tlAt(r.at)}</b><small>${r.hs && r.hs.length ? `<span>แถวที่ต้องแก้:</span> ${r.hs.join(', ')} · ` : ''}<span>หมายเหตุที่ตีกลับ:</span> ${esc(r.note || '–')} <em>· โดย ${esc(r.by || '–')} (${esc(r.role || '')})</em></small></div></div>`; }
   const tlAt = at => { const t = elogTime(at); return t ? `${t.slice(6,10)}/${t.slice(3,5)}/${t.slice(0,2)}${t.slice(10)}` : '–'; };   // 2026/12/21 16:22 น.
   const hOpen = {};   // เปิด/ปิดประวัติเอกสารที่ผู้ใช้กดไว้ (แยกตามใบ)
-  /* ประวัติการตีกลับ: เฉพาะที่หัวหน้าแผนก QC ตีกลับ ใหม่สุดก่อน (แก้ค่า / บันทึกย้อนหลัง ดูในตารางใต้เอกสาร) */
+  /* ประวัติเอกสาร (23/12): แบบเดียวกับ WIP1 ใช้ tlList() ใน js/data-officer/history.js · ส่ง / ดึงกลับ / ตีกลับ / อนุมัติ + แก้ค่า + บันทึกย้อนหลัง ใหม่สุดก่อน */
   function docEvents(d){
-    return ((subOf(d) || {}).hist || []).filter(e=>['ret_qc','ret_qm'].includes(e.t) || (e.t==='returned' && roleByName(e.by)==='หัวหน้าแผนก QC'))
-      .map((e, i)=>({ at:e.at, c:'r', i, t:new Date(e.at).getTime() || 0, h:`<b>ตีกลับ${e.t==='ret_qc' ? ' → QC' : ''}</b> · ${esc(e.by || '–')} <em>(หัวหน้าแผนก QC)</em>${e.note ? `<small>หมายเหตุ : ${esc(e.note)}</small>` : ''}` }))
-      .sort((a, b)=>b.t - a.t || b.i - a.i);
+    const T = { sent:['k-go','ส่ง','→ หัวหน้าแผนก QC'], recall:['k-edit','ดึงกลับมาแก้',''], approved:['k-ck','ตรวจ',''], checked:['k-ck','ตรวจ',''], final:['k-ok','อนุมัติ',''],
+      returned:['k-ret','ตีกลับ','→ QC'], ret_qc:['k-ret','ตีกลับ','→ QC'], ret_qh:['k-ret','ตีกลับ','→ QC'], ret_ad:['k-ret','ตีกลับ','→ หัวหน้า QC'], ret_qm:['k-ret','ตีกลับ','→ พนักงานสำนักงาน'] };
+    const ev = ((subOf(d) || {}).hist || []).filter(e=>T[e.t]).map(e=>({ iso:e.at, cls:T[e.t][0], act:T[e.t][1], to:T[e.t][2], by:e.by, ro:roleByName(e.by), hs:e.hs, nl:e.t==='recall' ? 'เหตุผล' : 'หมายเหตุ', nt:e.note==='QC ดึงกลับมาแก้ไข' ? '' : e.note }));
+    const g = new Map(); qcLog(d).forEach(x=>{ const k = [x.at, x.h, x.by].join('|'); if (!g.has(k)) g.set(k, { iso:x.at, cls:'k-edit', act:'แก้ไข', to:`ที่ชั่วโมง ${x.h}`, by:x.by, ro:x.role || roleByName(x.by), hs:[x.h], nl:'เหตุผลที่แก้', nt:[x.cat, x.note].filter(Boolean).join(' · ') || x.why || '', ch:[] }); g.get(k).ch.push({ f:x.f, k:x.k, v:[x.from, x.to] }); });
+    const lt = ((store.qc.late || {})[d] || []).map(x=>({ iso:x.at, cls:'k-late', act:'บันทึกย้อนหลัง', to:`ที่ชั่วโมง ${x.h}`, by:x.by, ro:x.role || roleByName(x.by), hs:[x.h], nl:'เหตุผล', nt:x.why }));
+    return [...ev, ...g.values(), ...lt].map((x, i)=>({ ...x, i, at:tlAt(x.iso), t:new Date(x.iso).getTime() || 0 })).sort((a, b)=>b.t - a.t || b.i - a.i);
   }
   function docTrack(d){
-    const x = subOf(d) || {}, r = retInfo(x), fin = x.st==='final', cur = fin ? STEPS.length : Math.max(0, STEPS.findIndex(s=>s[1]===x.st)), ev = docEvents(d), nRet = ev.length;
-    const steps = STEPS.map((s, i)=>`<div class="qt-step ${i < cur ? 'done' : i===cur ? 'cur' : ''}"><span class="qt-n">${i < cur ? OKI : i + 1}</span><span class="qt-l"><b>${s[0]}</b>${i===cur ? '<small>ขั้นปัจจุบัน</small>' : ''}</span></div>`).join('<i class="qt-ln"></i>');
-    const open = d in hOpen ? hOpen[d] : true;
-    return `<div class="card qt-card ${nRet ? '' : 'qt-only'}"><div class="qt-steps">${steps}<div class="grow"></div>${r ? `<span class="qt-pill r">↩ รอ ${esc(r.to)} แก้</span>` : fin ? '<span class="qt-pill g">✓ เอกสารสมบูรณ์</span>' : ''}${nRet ? `<span class="qt-pill">ตีกลับ ${nRet} รอบ</span>` : ''}</div>
-        ${nRet ? `<details class="qt-hist" data-qthist="${d}" ${open ? 'open' : ''}><summary>ประวัติการตีกลับ (${nRet})</summary><ul class="qt-tl">${ev.map(e=>`<li class="${e.c}"><span class="qt-at">${tlAt(e.at)}</span><div class="qt-ev">${e.h}</div></li>`).join('')}</ul></details>` : ''}</div>`;
+    const x = subOf(d) || {}, fin = x.st==='final', cur = fin ? STEPS.length : Math.max(0, STEPS.findIndex(s=>s[1]===x.st)), ev = docEvents(d);
+    const steps = STEPS.map((s, i)=>{ const ok = i < cur; return `${i ? `<s class="${ok ? 'd' : ''}"></s>` : ''}<span class="tl-s ${ok ? 'd' : i===cur ? 'c' : ''}"><i>${ok ? '✓' : i + 1}</i><span><b>${s[0]}</b>${i===cur ? '<small>ขั้นปัจจุบัน</small>' : ''}</span></span>`; }).join('');
+    return `<div class="dtl"><div class="tl-st">${steps}</div>
+        ${ev.length ? `<details class="tl-ls" data-qthist="${d}" ${hOpen[d] ? 'open' : ''}><summary>ประวัติเอกสาร (${ev.length})</summary>${tlList(ev)}</details>` : ''}</div>`;
   }
   /* ---------- บัญชี/ลายเซ็นของหัวหน้า QC: ใช้ระบบ "บัญชีของฉัน" ของ head.js (store.hvAcct[userId]) ----------
      ไม่แก้ head.js: ใส่ปุ่ม data-hvacct / data-hvout ในกล่องผู้ใช้ แล้ว head.js เปิดหน้าบัญชี/เปลี่ยนลายเซ็น (รหัสผ่าน + PIN → อัปโหลดรูป) ให้เอง */
@@ -1392,29 +1414,92 @@
     const I = p => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
     b.insertAdjacentHTML('beforeend', `<span class="hv-mi" data-hvacct title="บัญชีของฉัน" role="button" aria-label="บัญชีของฉัน">${I('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 13h3"/>')}</span><span class="hv-mi" data-hvout title="ออกจากระบบ" role="button" aria-label="ออกจากระบบ">${I('<path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3"/><path d="M10 17l5-5-5-5M15 12H4"/>')}</span>`);
   }
-  /* เซ็นรับรอง: ใช้ลายเซ็นที่ลงทะเบียนไว้ + ติ๊กยืนยันว่าตรวจแล้ว */
-  function signBox(d, note, done, act){ act = act || 'approved';
-    const a = ACC(), bad = badCount(d), st = docStat(d), x = subOf(d) || {};
-    if (!a.sig){
-      popOpen(`<div class="hd"><h3>ยังไม่มีลายเซ็น</h3><p>ต้องลงทะเบียนลายเซ็นก่อน จึงจะเซ็นรับรองเอกสารได้</p><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
-        <div class="hv-ac"><div class="hv-acn">ตั้งลายเซ็นครั้งเดียว ใช้กับทุกเอกสารที่คุณรับรอง · ยืนยันตัวตนด้วยรหัสผ่านและ PIN แล้วอัปโหลดรูปลายเซ็น (PNG/JPG)</div></div>
-        <div class="ft hv-ft2"><button class="btn" data-hclose>ไว้ทีหลัง</button><button class="btn hv-ok" data-hvsig>ตั้งลายเซ็น</button></div>`);
-      return; }
-    const p = popOpen(`<div class="hd"><small>${DOC.code}</small><h3>${act==='final' ? 'เซ็นอนุมัติเอกสาร' : 'เซ็นรับรองเอกสาร'}</h3><p>วันที่ ${dmy(d)} · ส่งโดย ${esc(x.by || '–')}</p><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
-      <div class="hv-ac">
-        <div class="qsg-k"><span>รอบที่มีผล <b>${st.fill}/${st.total}</b></span><span class="${bad ? 'bad' : ''}">ค่าไม่ผ่าน Spec. <b>${bad}</b> ช่อง</span>${x.partial ? '<span class="bad">⚠ ส่งแบบยังไม่ครบ</span>' : ''}</div>
-        <div class="hv-sigv"><div class="lb" style="font-size:13.5px;margin-bottom:6px">ลายเซ็นที่จะใช้</div><img src="${a.sig}" alt="ลายเซ็น"><div class="qsg-who">${esc(me().name)} · ${esc(me().role)} · ${dmy(nowIso().slice(0,10))}</div></div>
-        ${note.trim() ? `<div class="qsg-note">ความเห็น: “${esc(note.trim())}”</div>` : ''}
-        <label class="qsg-ok"><input type="checkbox" id="qsgOk"> ${act==='final' ? 'ข้าพเจ้าได้ทบทวนเอกสารนี้แล้ว และอนุมัติ' : 'ข้าพเจ้าได้ตรวจสอบผลการตรวจในเอกสารนี้แล้ว และรับรองว่าถูกต้อง'}</label>
-        <div class="hv-err" id="qsgErr"></div>
-      </div>
-      <div class="ft hv-ft2"><button class="btn" data-hclose>ยกเลิก</button><button class="btn hv-ok" data-qsgok>${act==='final' ? '✍ เซ็นอนุมัติ' : '✍ เซ็นรับรอง'}</button></div>`);
-    if (!p) return;
-    const go = async () => { const er = m => { p.querySelector('#qsgErr').textContent = m; };
-      if (!p.querySelector('#qsgOk').checked){ p.querySelector('.qsg-ok').classList.add('need'); return er('ติ๊กยืนยันว่าตรวจสอบแล้ว'); }
-      subAct(d, act, note.trim(), a.sig); popClose(); toast(act==='final' ? 'เซ็นอนุมัติเอกสารแล้ว' : 'เซ็นรับรองเอกสารแล้ว'); done(); };
-    p.querySelector('[data-qsgok]').onclick = go;
-    p.querySelector('#qsgOk').onchange = () => { p.querySelector('.qsg-ok').classList.remove('need'); p.querySelector('#qsgErr').textContent = ''; };
+  /* ค่าของ 1 ชั่วโมง แยกตามจุดตรวจ (ใช้ทั้งหน้าต่างก่อนบันทึกของ QC และหน้าต่างแถวของหัวหน้าแผนก QC) */
+  function rowGrps(d, h, dr, btn){
+    const hi = HOURS.indexOf(h), r = docRow(d, h), ctx = ctxOf(d, h, dr), bads = [];
+    let total = 0, filled = 0, miss = 0, bad = 0, no = 0;
+    const grp = GRPS.map(g=>{ const cs = COLS.filter(c=>c.g===g && isOpen(c, hi, r)); if (!cs.length) return '';
+      const nt = noteOf(g, dr, hi, r); let gm = 0, gb = 0;
+      const cell = c => { const v = dr[c.k] ?? '', w = has(v) ? fieldMsg(c, v, ctx) : ''; total++; if (has(v)) filled++; if (w){ bad++; gb++; bads.push(`${c.g} ${plain(c.h)}`); } else if (!has(v)){ miss++; gm++; }
+        return `<div class="rc ${w ? 'bad' : has(v) ? '' : 'miss'}" data-rk="${c.k}"><span class="rl2">${plain(c.h)}</span><div class="rv"><b>${has(v) ? esc(v) : 'ยังไม่กรอก'}</b></div>${w ? `<em>⚠ ${esc(w)}</em>` : ''}</div>`; };
+      const rr = (t, b) => b ? `<div class="rr"><div class="rh">${t}</div><div class="rcs">${b}</div></div>` : '';
+      const nc = cs.filter(c=>!c.text), body = rr('ค่าที่ตรวจ', nt ? `<div class="rc full"><span class="rl2">ไม่ได้ตรวจเพราะ</span><div class="rv"><b>${esc(nt)}</b></div></div>` : nc.map(cell).join('')) + rr('ผลิตภัณฑ์', cs.filter(c=>c.text).map(cell).join(''));
+      const tag = gb ? `<span class="tg bad">เกินเกณฑ์ ${gb}</span>` : gm ? `<span class="tg miss">ยังไม่กรอก ${gm}</span>` : `<span class="tg ok">✓ ${nt ? 'ไม่ได้ตรวจ' : 'ครบ'}</span>`;
+      return `<div class="grp"><div class="gh"><span class="no">${++no}</span>${esc(g)}${tag}${btn ? btn(g) : ''}</div><div class="rvb">${body}</div></div>`; }).join('');
+    return { grp, total, filled, miss, bad, bads };
+  }
+  /* ---------- หัวหน้าแผนก QC (23/12): แบบเดียวกับหัวหน้าแผนกโรงน้ำเชื่อมใน head.js (rowPop / chkOpen / retPop / signOk) ---------- */
+  const hasRow = (d, h) => COLS.some(c=>has(sheetRow(d, h)[c.k]));
+  /* กดแถวในตาราง = ดูค่าของชั่วโมงนั้น (ดูอย่างเดียว) · k = ช่องที่กด */
+  function qmRow(d, h, k){
+    const v = vals(d, h), s0 = sheetRow(d, h), x = subOf(d) || {}, q = rowGrps(d, h, v), p = document.getElementById('rvPop');
+    const by = [...new Set(Object.values(s0._fb || {}).map(o=>o && o.by).filter(Boolean))].join(', ') || s0._by || '–';
+    const nt = [...((store.qc.late || {})[d] || []).filter(o=>o.h===h && o.why).map(o=>['บันทึกย้อนหลัง', o.why]), ...qcLog(d).filter(o=>o.h===h && (o.cat || o.note || o.why)).map(o=>['การแก้ไข', [o.cat, o.note].filter(Boolean).join(' · ') || o.why])];
+    const nk = [...new Set(nt.map(o=>o[0]))];
+    p.innerHTML = `<div class="box qrv" role="dialog" aria-modal="true" aria-labelledby="qrvT">
+      <div class="hd"><h3 id="qrvT">แถว ${h} – ${slotEnd(h)}</h3><p>วันผลิต ${fmtDate(d)} · ผู้บันทึก ${esc(by)}${x.st==='final' ? ` · ตรวจแล้วโดย ${esc(x.mgBy)} ${tlAt(x.mgAt)}` : ''}</p></div>
+      <div class="bd"><div class="rban ${q.bad ? 'bad' : q.miss ? 'miss' : 'ok'}"><span class="ri">${q.bad || q.miss ? '!' : '✓'}</span><div class="rt"><b>${q.bad ? `มีค่าเกินเกณฑ์ ${q.bad} ช่อง: ${esc(q.bads.join(', '))}` : q.miss ? `ยังไม่กรอก ${q.miss} ช่อง` : 'ข้อมูลครบ ไม่มีค่าเกินเกณฑ์'}</b><span>กรอกแล้ว ${q.filled}/${q.total} ช่อง · ยังไม่กรอก ${q.miss} · เกินเกณฑ์ ${q.bad}</span></div></div>${q.grp}
+        ${nk.length ? `<div class="grp"><div class="gh">หมายเหตุ</div><div class="rvb">${nk.map(n=>`<div class="rr"><div class="rh">${n}</div><div class="qrn">${[...new Set(nt.filter(o=>o[0]===n).map(o=>o[1]))].map(t=>`<div>${esc(t)}</div>`).join('')}</div></div>`).join('')}</div></div>` : ''}</div>
+      <div class="ft"><button class="btn big" data-rqx>ปิด</button></div></div>`;
+    const close = () => { p.classList.add('hide'); p.innerHTML = ''; p.onclick = null; document.removeEventListener('keydown', key); }, key = e => { if (e.key==='Escape') close(); };
+    document.addEventListener('keydown', key); p.onclick = e => { if (e.target===p || e.target.closest('[data-rqx]')) close(); };
+    p.classList.remove('hide'); p.querySelector('[data-rqx]').focus({ preventScroll:true });
+    const c = k && p.querySelector(`[data-rk="${k}"]`); if (c){ c.scrollIntoView({ block:'center' }); c.classList.add('jump'); }
+  }
+  /* สิ่งที่ระบบตรวจเจอในใบ */
+  function qmCheck(d){ const bad = [], miss = [], none = [], st = docStat(d), saved = HOURS.filter(h=>hasRow(d, h));
+    st.miss.filter(h=>!hasRow(d, h)).forEach(h=>none.push(h));
+    saved.forEach(h=>{ const hi = HOURS.indexOf(h), r = docRow(d, h), v = vals(d, h), ctx = ctxOf(d, h, v);
+      COLS.forEach(c=>{ if (!isOpen(c, hi, r)) return; const x = v[c.k], f = `${c.g} ${plain(c.h)}`;
+        if (!has(x)) miss.push({ h, k:c.k, f, w:'ยังไม่กรอก' }); else if (!isTxt(x) || c.text){ const w = fieldMsg(c, x, ctx); if (w) bad.push({ h, k:c.k, f, w }); } }); });
+    return { saved, bad, miss, none, ok: !bad.length && !miss.length && !none.length }; }
+  const EYE = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  function qmChk(d){
+    const c = qmCheck(d), go = a => `<button type="button" class="qgo" data-qcgo="${a}">${EYE}ดูทั้งหมด</button>`;
+    const grp = (t, cls, L) => { if (!L.length) return ''; const m = new Map(); L.forEach(x=>{ const k = x.k + '|' + x.w; if (!m.has(k)) m.set(k, { ...x, hs:[] }); m.get(k).hs.push(x.h); });
+      return `<div class="qcg ${cls}"><div class="qch">${t} <b>${L.length}</b>${go(L.map(x=>x.h + '|' + x.k).join(';'))}</div>${[...m.values()].sort((a, b)=>b.hs.length - a.hs.length).map(x=>`<div class="qgi"><div class="qgt"><b>${esc(x.f)}</b><span>${esc(x.w)}</span><div class="qga"><em>${x.hs.length} ชม.</em></div></div><div class="qgh">${x.hs.map(h=>`<i data-qcgo="${h}|${x.k}" title="ดูในเอกสาร">${h}</i>`).join('')}</div></div>`).join('')}</div>`; };
+    const nn = c.none.length ? `<div class="qcg none"><div class="qch">รอบที่ยังไม่บันทึก <b>${c.none.length}</b>${go(c.none.map(h=>h + '|').join(';'))}</div><div class="qgi"><div class="qgt"><span>ยังไม่มีข้อมูล</span><div class="qga"><em>${c.none.length} ชม.</em></div></div><div class="qgh">${c.none.map(h=>`<i data-qcgo="${h}|" title="ดูในเอกสาร">${h}</i>`).join('')}</div></div></div>` : '';
+    const ed = new Map(); qcLog(d).forEach(x=>{ const k = [x.at, x.h, x.by].join('|'); if (!ed.has(k)) ed.set(k, { h:x.h, at:x.at, by:x.by, t:'edit', f:[], k:[], why:[x.cat, x.note].filter(Boolean).join(' · ') || x.why }); const o = ed.get(k); o.f.push(x.f); o.k.push(x.k); });
+    const E = [...ed.values(), ...((store.qc.late || {})[d] || []).map(x=>({ h:x.h, at:x.at, by:x.by, t:'late', f:x.vals.map(v=>v.f), k:x.vals.map(v=>v.k), why:x.why }))].sort((a, b)=>HOURS.indexOf(a.h) - HOURS.indexOf(b.h) || String(a.at).localeCompare(String(b.at)));
+    const pr = x => x.k.map(k=>x.h + '|' + k).join(';'), mu = '<span class="mu">–</span>';
+    const eh = E.length ? `<div class="qcg edit"><div class="qch">ประวัติการแก้ไข <b>${E.length}</b>${go(E.map(pr).join(';'))}</div>
+      <table class="qedt"><thead><tr><th>ชั่วโมง</th><th>ประเภท</th><th>ผู้แก้</th><th>ช่องที่แก้</th><th>หมายเหตุ</th><th>วันที่</th><th class="t">เวลา</th></tr></thead><tbody>
+      ${E.map(x=>{ const t = tlAt(x.at); return `<tr data-qcgo="${pr(x)}" title="กดเพื่อดูในเอกสาร"><td class="h">${x.h}</td><td><span class="qet ${x.t}">${x.t==='edit' ? 'แก้ไข' : 'ย้อนหลัง'}</span></td><td>${esc(x.by || '–')}</td><td>${esc([...new Set(x.f)].join(', ')) || mu}</td><td>${esc(x.why || '') || mu}</td><td class="d">${t.slice(0, 10)}</td><td class="t">${t.slice(11)}</td></tr>`; }).join('')}</tbody></table></div>` : '';
+    qcPop(`<div class="hd"><button type="button" class="qcexp" data-qcexp title="ขยายหน้าต่าง">⤢ ขยาย</button><h3>ผลการตรวจสอบเอกสาร ${fmtDate(d)}</h3><span class="muted">ระบบตรวจ ${c.saved.length} ชั่วโมงที่บันทึก · ค่าเกินเกณฑ์ · ช่องที่ยังว่าง</span></div>
+      <div class="bd"><div class="qcv ${c.ok ? 'ok' : 'bare'}">${c.ok ? `<span>✓</span><div><b>ปกติ · ไม่พบสิ่งผิดปกติ</b><small>ค่าทุกชั่วโมงอยู่ในเกณฑ์และกรอกครบ</small></div>` : ''}${!c.ok || E.length ? `<button type="button" class="qcall" data-qcall title="ตีกรอบทุกจุดที่ระบบตรวจเจอในเอกสาร แยกสีตามหมวด">${EYE}แสดงทั้งหมดในเอกสาร</button>` : ''}</div>
+        ${grp('ค่าเกินเกณฑ์', 'bad', c.bad)}${grp('ช่องที่ยังไม่กรอก', 'miss', c.miss)}${nn}${eh}</div>
+      <div class="ft"><button class="btn" data-qcx>ปิด</button><button class="btn" data-qmret="${d}">ตีกลับเอกสาร</button><button class="btn primary" data-qmok="${d}">✓ ตรวจสอบสำเร็จ · บันทึก</button></div>`);
+    const p = document.getElementById('qcPop'); p.classList.add('dock', 'hv-chk'); document.body.classList.add('qcdock');
+  }
+  /* ตีกลับ: เลือกแถว + เหตุผล */
+  function qmRet(d){
+    const c = qmCheck(d), n = h => c.bad.filter(x=>x.h===h).length, m = h => c.miss.filter(x=>x.h===h).length, L = HOURS.filter(h=>c.saved.includes(h) || c.none.includes(h)), sel = new Set(L.filter(h=>n(h) || m(h)));
+    const p = popOpen(`<div class="hd"><small>${DOC.code} · วันผลิต ${fmtDate(d)}</small><h3>ตีกลับให้ QC</h3><p>ส่งกลับไปยัง QC เพื่อแก้ไข พร้อมเหตุผลและแถวที่เลือก</p><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
+      <div class="bd"><div class="muted" data-rn></div><div class="hv-pick">${L.map(h=>`<label class="${sel.has(h) ? 'on' : ''}"><input type="checkbox" value="${h}" ${sel.has(h) ? 'checked' : ''}><div><b>แถว ${h}${n(h) ? ` <span class="chip danger">เกินเกณฑ์ ${n(h)}</span>` : ''}</b><small>${c.none.includes(h) ? 'ยังไม่บันทึก' : `ผู้บันทึก ${esc(sheetRow(d, h)._by || '–')}${m(h) ? ` · ยังไม่กรอก ${m(h)} ช่อง` : ''}`}</small></div></label>`).join('')}</div>
+        <div style="margin-top:14px;font-weight:600">เหตุผลที่ตีกลับ <span style="color:var(--danger)">*</span></div><textarea id="qmRetR" rows="3" maxlength="1000" aria-label="เหตุผลที่ตีกลับ" placeholder="เช่น ค่า pH ต่ำกว่าเกณฑ์ ให้ตรวจซ้ำ"></textarea></div>
+      <div class="ft"><button class="btn" data-hclose>กลับ</button><div class="grow"></div><button class="btn hv-ret" data-qmretok></button></div>`);
+    if (!p) return; const ok = p.querySelector('[data-qmretok]'), upd = () => { p.querySelector('[data-rn]').textContent = `เลือก ${sel.size} แถว`; ok.textContent = `« ตีกลับ ${sel.size} แถว`; ok.disabled = !sel.size; }; upd();
+    p.querySelectorAll('.hv-pick input').forEach(i=>i.onchange = () => { sel[i.checked ? 'add' : 'delete'](i.value); i.closest('label').classList.toggle('on', i.checked); upd(); });
+    ok.onclick = () => { const t = p.querySelector('#qmRetR'), w = t.value.trim(); if (!w){ toast('กรุณาใส่เหตุผลที่ตีกลับ'); return t.focus(); }
+      if ((subOf(d) || {}).st!=='sent'){ popClose(); return toast('เอกสารนี้ไม่ได้อยู่ขั้นรออนุมัติแล้ว'); }
+      const hs = HOURS.filter(h=>sel.has(h)); subAct(d, 'returned', w); const x = subOf(d); x.retHs = hs; x.hist[x.hist.length - 1].hs = hs; save(); popClose(); toast(`ตีกลับ ${hs.length} แถวแล้ว`); setView('qcreview'); };
+  }
+  function qmBind(){
+    document.addEventListener('click', e=>{ const t = e.target; if (!t.closest || !isQM()) return;
+      const o = t.closest('[data-qmok]'); if (o){ const d = o.dataset.qmok; qcPopClose(); if ((subOf(d) || {}).st!=='sent') return toast('เอกสารนี้ไม่ได้อยู่ขั้นรออนุมัติแล้ว');
+        if (!ACC().sig) return void popOpen(`<div class="hd"><h3>ยังไม่มีลายเซ็น</h3><p>ต้องตั้งลายเซ็นก่อน เพราะใบนี้ต้องมีลายเซ็นในช่องผู้ตรวจสอบ</p><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
+          <div class="ft hv-ft2"><button class="btn" data-hclose>ไว้ทีหลัง</button><button class="btn hv-ok" data-hvsig>ตั้งลายเซ็น</button></div>`);
+        subAct(d, 'final', '', ACC().sig); toast('ตรวจแล้ว · ใบนี้จบ'); return setView('qcreview'); }
+      const r = t.closest('[data-qmret]'); if (r){ qcPopClose(); return qmRet(r.dataset.qmret); } });
+    /* "ดูในเอกสาร" ของไฟล์หลักหาแถวใน #docDetail · ใบ QC อยู่ที่ #v-qc */
+    const o = window.qcGoCells; window.qcGoCells = function(pairs, cat, src){
+      const pp = document.querySelector('#v-qc:not(.hide) .qx-paper'); if (!pp || !isQM()) return o.apply(this, arguments);
+      qcClearFocus(); const p = document.getElementById('qcPop'); if (p){ p.classList.add('dock'); document.body.classList.add('qcdock'); }
+      document.querySelectorAll('#qcPop .on').forEach(x=>x.classList.remove('on')); if (src) src.classList.add('on');
+      const cells = []; pairs.forEach(([h, k, pc])=>{ const c0 = pc || cat, tr = pp.querySelector(`tr[data-qhr="${h}"]`); if (!tr) return; const td = k ? tr.querySelector(`td[data-qkk="${k}"]`) : null;
+        (td ? [td] : [...tr.children]).forEach(c=>{ cells.push(c); if (!/\bqf-/.test(c.className)) c.classList.add('qfocus', 'qf-' + (c0==='none' ? 'nos' : c0 || 'bad')); }); });
+      if (!cells.length) return toast('ไม่พบช่องนี้ในเอกสาร');
+      cells[0].classList.add('qfirst'); setTimeout(()=>cells[0].scrollIntoView({ block:'center', inline:'center', behavior:'smooth' }), 60); };
   }
   /* ยืนยันส่งทั้งที่ยังไม่ครบ */
   function sendBox(d, g, done){
@@ -1422,7 +1507,7 @@
     m.innerHTML = `<div class="qsg"><h3>ส่งเอกสารที่ยังไม่ครบ?</h3>
       <p class="qsg-doc"><b class="mono">${DOC.code}</b> · วันที่ ${dmy(d)}</p>
       <ul class="qsg-gap">${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="qsg-doc">หัวหน้าแผนก QC จะเห็นว่าเอกสารนี้ส่งแบบยังไม่ครบ · ระหว่างรออนุมัติกด "ดึงกลับมาแก้" ได้</p>
+      <p class="qsg-doc">หัวหน้าแผนก QC จะเห็นว่าเอกสารนี้ส่งแบบยังไม่ครบ · ระหว่างรออนุมัติกด "แก้ไข" ได้</p>
       <textarea id="qsgWhy" rows="2" placeholder="หมายเหตุถึงหัวหน้าแผนก QC (ไม่บังคับ) เช่น ส่งตรวจกะเช้าก่อน"></textarea>
       <div class="qsg-f"><button class="btn" data-sg="x">ยกเลิก</button><button class="btn primary" data-sg="ok">ส่งให้หัวหน้าแผนก QC →</button></div></div>`;
     document.body.appendChild(m);
@@ -1432,33 +1517,29 @@
       subAct(d, 'sent', ['ส่งแบบยังไม่ครบ: ' + g.join(' · '), n].filter(Boolean).join(' — ')); subs()[d].partial = g; save();
       m.remove(); toast('ส่งเอกสารให้หัวหน้าแผนก QC แล้ว'); done(); });
   }
-  /* ช่องลงนามท้ายเอกสาร */
-  function signFoot(d){
-    const x = subOf(d), sent = x && x.hist && [...x.hist].reverse().find(e=>e.t==='sent'), fin = x && x.st==='final';   // ลงนาม 2 ช่องเสมอ: ผู้บันทึก · ผู้อนุมัติ
-    const box = (t, sig, name, at) => `<div class="qp-sg"><div class="qp-sgi">${sig ? `<img src="${sig}" alt="ลายเซ็น">` : name ? `<span class="qp-sgt">${esc(name)}</span>` : ''}</div>
-      <div class="qp-sgn">( ${name ? esc(name) : '<span class="qp-sgb"></span>'} )</div><div class="qp-sgr">${t}</div><div class="qp-sgd">วันที่ ${at ? dmy(at.slice(0,10)) : '…………………'}</div></div>`;
-    return `<div class="qp-sgs">${box('ผู้บันทึก (QC)', '', sent ? sent.by : '', sent ? sent.at : '')}${box('ผู้อนุมัติ (หัวหน้าแผนก QC)', fin ? x.mgSig : '', fin ? x.mgBy : '', fin ? x.mgAt : '')}</div>`;
+  /* ท้ายฟอร์มตามแบบจริง (23/12): หมายเหตุ · ผู้วิเคราะห์กะ 1–3 · ผู้ตรวจสอบ · ว/ด/ป */
+  /* ผู้วิเคราะห์กะ (23/12): QC กดเซ็นชื่อเอง = ชื่อคนที่ล็อกอินอยู่ · store.qc.sign[วัน][กะ] = { by, uid, at } */
+  const signOf = (d, sh) => (((store.qc || {}).sign || {})[d] || {})[sh.id];
+  const signName = (d, sh) => (signOf(d, sh) || {}).by || '';
+  function signBtn(d, sh){ if (myRole().id!=='qc' || isHead() || !canEdit(d)) return '';
+    const g = signOf(d, sh); if (!g) return isFuture(d, sh.hours[0]) ? '' : `<button type="button" class="qp-sb" data-qcsign="${sh.id}">เซ็นชื่อ</button>`;
+    return g.uid===me().id ? `<button type="button" class="qp-sb del" data-qcunsign="${sh.id}">ลบชื่อ</button>` : ''; }   /* ลบได้เฉพาะชื่อตัวเอง */
+  const noteOfDay = d => ((store.qc || {}).note || {})[d] || '';
+  function signFoot(d, edit){
+    const x = subOf(d) || {}, fin = x.st==='final';
+    const f = (t, v, c, b) => `<div class="qp-fl ${c || ''}"><span>${t}</span><i>${v || ''}</i>${b || ''}</div>`;
+    return `<div class="qp-ft">${f('<b>หมายเหตุ :</b>', edit && !isHead() ? `<input data-qcnote maxlength="200" autocomplete="off" aria-label="หมายเหตุท้ายเอกสาร" placeholder="พิมพ์หมายเหตุ (ถ้ามี)" value="${esc(noteOfDay(d))}">` : esc(noteOfDay(d)), 'nt')}
+      ${SHIFTS.map((sh, k)=>f(`ผู้วิเคราะห์กะ ${k + 1}`, esc(signName(d, sh)), 'an', signBtn(d, sh))).join('')}
+      ${f('ผู้ตรวจสอบ', !fin ? '' : x.mgSig ? `<img src="${x.mgSig}" alt="ลายเซ็น ${esc(x.mgBy)}" title="${esc(x.mgBy)}">` : esc(x.mgBy), 'an')}${f('ว/ด/ป', fin && x.mgAt ? dmy(x.mgAt.slice(0,10)) : '')}</div>`;
   }
   /* แถบสถานะเอกสาร (บนหน้าผลตรวจ QC) */
-  function subBar(d){
-    const x = subOf(d), st = x && x.st, why = canSubmit(d), bad = badCount(d);
+  function headBar(d){   /* เฉพาะหัวหน้า · ของ QC ปุ่มส่ง/แก้ไขอยู่หัวเอกสาร (docBtns) */
+    if (!isHead()) return '';
+    const x = subOf(d), st = x && x.st;
     const retH = () => `<div class="qs qs-warn"><div class="qs-h"><span class="qs-ic">↩</span><div><b>ตีกลับให้ QC แล้ว · รอ QC แก้ไขและส่งใหม่</b><small>${esc(x.retRole || '')} ${esc(x.rvBy)} · ${when(x.rvAt)}${x.note ? ' · “'+esc(x.note)+'”' : ''}</small></div></div></div>`;
-    /* กล่องตรวจ/อนุมัติ: เหลือแค่ช่องความเห็น + ปุ่มตีกลับ + ปุ่มหลัก */
-    const review = (title, act, btn) => `<div class="qs qs-rv2"><div class="qr-act"><input id="qsNote" autocomplete="off" placeholder="ความเห็น (ไม่บังคับ · ต้องใส่ถ้าตีกลับ)">
-          <button class="btn qs-ret" data-qsact="returned">↩ ${rt().ret}</button><button class="btn primary" data-qsact="${act}">${btn}</button></div></div>`;
-    if (isHead()){
-      if (st==='final') return '';   /* อนุมัติครบแล้ว: ไม่ต้องมีกล่องสถานะ (ดูลายเซ็นท้ายเอกสาร) */
-      if (st==='returned') return retInfo(x) ? '' : retH();
-      if (st==='sent') return isQM() ? review('รอหัวหน้าแผนก QC อนุมัติ', 'final', '✍ อนุมัติ · เซ็นอนุมัติ') : '';   // หัวหน้า QC / Office: แก้ค่าได้ แต่ไม่มีปุ่มอนุมัติ
-      return '';
-    }
-    if (st==='final') return '';   /* อนุมัติครบแล้ว: ไม่ต้องมีกล่องสถานะ (ดูลายเซ็นท้ายเอกสาร) */
-    if (st==='sent') return `<div class="qs qs-sent"><div class="qs-h"><span class="qs-ic">➜</span><div><b>ส่งแล้ว · ตอนนี้อยู่ที่${AT[st]}</b><small>QC ส่งโดย ${esc(x.by)} · ${when(x.at)} · แก้ไขได้ ใส่เหตุผลแล้วส่งใหม่</small></div><div class="grow"></div><input id="qsWhy" class="qs-why" autocomplete="off" maxlength="120" placeholder="เหตุผลที่แก้ไข (ต้องใส่)"><button class="btn" data-qsact="recall">✎ ดึงกลับมาแก้</button></div></div>`;
-    const isRc = x && (x.recall || x.note==='QC ดึงกลับมาแก้ไข');   // ข้อมูลเก่าเก็บข้อความนี้แทนเหตุผล
-    const ret = st==='returned' ? `<div class="qs-retnote"><b>${isRc ? '✎ ดึงกลับมาแก้ไข · ช่องที่แก้ค่าเดิมขึ้นสีเหลือง' : '↩ ' + (x.retRole || 'หัวหน้า') + ' ตีกลับ'}</b>${x.note && x.note!=='QC ดึงกลับมาแก้ไข' ? ` “${esc(x.note)}”` : ''}<small>${esc(x.rvBy)} · ${when(x.rvAt)}</small></div>` : '';
-    const trk = st==='returned' && !isRc;   // ตีกลับ: มีแถบแดงด้านบนแล้ว ไม่ต้องบอกซ้ำ
-    return `<div class="qs ${st==='returned' && isRc ? 'qs-warn' : ''}">${trk ? '' : ret}<div class="qs-h"><span class="qs-ic">${why || gaps(d).length ? '✎' : '✓'}</span><div><b>${why ? 'ยังส่งไม่ได้' : gaps(d).length ? 'ส่งให้หัวหน้าแผนก QC ได้ · ยังไม่ครบทุกรอบ' : 'กรอกครบแล้ว · พร้อมส่ง'}</b><small>${why ? esc(why) : [...gaps(d), `ค่าไม่ผ่าน Spec. ${bad} ช่อง`].map(esc).join(' · ')}</small></div><div class="grow"></div>
-      <button class="btn primary" data-qsact="sent" ${why ? 'disabled' : ''}>${st==='returned' ? 'ส่งอีกครั้ง' : 'ส่งให้หัวหน้าแผนก QC อนุมัติ'} →</button></div></div>`;
+    if (st==='sent' || st==='final') return '';   /* อนุมัติครบแล้ว: ไม่ต้องมีกล่องสถานะ (ดูลายเซ็นท้ายเอกสาร) */
+    if (st==='returned') return retInfo(x) ? '' : retH();
+    return '';
   }
   /* ป้ายจำนวนรอตรวจ บนเมนูของหัวหน้า QC */
   function updRvBadge(){ const a = document.querySelector('.nav a[data-go="qcreview"]'); if (!a) return;
@@ -1525,7 +1606,7 @@
           ${wait.length ? `<div class="qz-list">${wait.slice(0, 6).map(d=>{ const x = subOf(d), b = badCount(d), t = th(d), ds = docStat(d);
             return `<button class="qz-doc" data-qdday="${d}"><span class="qz-date"><b>${t.d}</b>${t.m}</span>
               <span class="qz-dm"><b>รายงาน ${dmy(d)}</b><small>QC: ${esc(x.by || '-')} · กรอก ${ds.fill}/${ds.total} รอบ</small>
-                <span class="qz-tags">${b ? `<em class="r">ไม่ผ่าน ${b}</em>` : '<em class="g">ผ่านเกณฑ์</em>'}${x.back ? `<em class="r">↩ ${esc(String(x.back.role).replace(/^แอดมิน \((ออฟฟิศ)\)$/, '$1'))} ตีกลับมา</em>` : ''}${x.partial ? '<em class="o">⚠ ส่งไม่ครบ</em>' : ''}</span></span>
+                <span class="qz-tags">${b ? `<em class="r">ไม่ผ่าน ${b}</em>` : '<em class="g">ผ่านเกณฑ์</em>'}${x.back ? `<em class="r">↩ ${esc(String(x.back.role).replace(/^แอดมิน \((พนักงานสำนักงาน)\)$/, '$1'))} ตีกลับมา</em>` : ''}${x.partial ? '<em class="o">⚠ ส่งไม่ครบ</em>' : ''}</span></span>
               <span class="qz-go">${esc(rt().btn)} →</span></button>`; }).join('')}</div>`
             : `<div class="qz-empty">${ic('<path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/>')}<b>เคลียร์งานครบแล้ว</b><small>ยังไม่มีเอกสารรอคุณ</small></div>`}
         </section>
@@ -1608,7 +1689,7 @@
     rel.addEventListener('click', e=>{
       const r = e.target.closest('[data-qdr]'); if (r){ qdRange = +r.dataset.qdr; return dashPage(rel); }
       const g = e.target.closest('[data-qdgo]'); if (g) return setView(g.dataset.qdgo);
-      const d = e.target.closest('[data-qdday]'); if (d){ qcDate = d.dataset.qdday; selH = ''; return setView('qc'); }
+      const d = e.target.closest('[data-qdday]'); if (d){ qcDate = d.dataset.qdday; selH = ''; qcMode = 'doc'; return setView('qc'); }
     });
     rel.addEventListener('change', e=>{ const s = e.target.closest('[data-qtd]'); if (s){ qtDate = s.value; dashPage(rel); } });
     rel.addEventListener('mouseover', e=>{ const t = e.target.closest('[data-qt]'), tip = rel.querySelector('.qt-tip'), box = rel.querySelector('.qt'); if (!tip || !box) return;
@@ -1622,24 +1703,19 @@
   const stChip = x => x.st==='sent' ? '<span class="qd-st">รอหัวหน้าแผนก QC อนุมัติ</span>'
     : x.st==='final' ? '<span class="qd-st ok">✓ อนุมัติครบแล้ว</span>' : '<span class="qd-st bad">↩ ตีกลับ · รอ QC แก้</span>';
   /* ---------- หน้า "เอกสารรอตรวจสอบ" ของหัวหน้า QC / รออนุมัติ ของหัวหน้าแผนก QC ---------- */
-  let rq = { st:'wait', q:'', mode:'day', pick:'', from:'', to:'', pg:0 };
-  /* รายการเอกสารแบบเดียวกับหน้า "เอกสาร WIP1": การ์ด 4 ใบ · ค้นหา · รายวัน/รายเดือน/รายปี/กำหนดเอง · ตาราง · แบ่งหน้า
+  let rq = { id:'rq', st:'wait', q:'', pick:'', pg:0 };
+  /* รายการเอกสารแบบเดียวกับหน้า "เอกสาร WIP1": การ์ด 4 ใบ · ค้นหา + ปฏิทินแบบเดียวกันทั้งระบบ (js/core/day-picker.js) · ตาราง · แบ่งหน้า
      S = สถานะตัวกรอง · cards = [[key, ชื่อ, ไอคอน]] · grp(key) = เอกสารในการ์ด · row(x) = แถว · extra = ปุ่มเพิ่ม */
-  const LI = { doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', ok:'<path d="M20 6 9 17l-5-5"/>', ret:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' };
+  const LI = { doc:'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>', pen:'<path d="M4 20h4L19 9l-4-4L4 16z"/>', ok:'<path d="M20 6 9 17l-5-5"/>', ret:'<path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/>', hist:'<path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/>', wait:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>' };
   function listHtml(S, cards, grp, row, find, extra, none){
-    const today = curSlot().date, cust = S.mode==='custom', key = d => S.mode==='month' ? d.slice(0,7) : S.mode==='year' ? d.slice(0,4) : d;
-    const tab = grp(S.st), keys = [...new Set(tab.map(x=>key(x.d)))]; if (S.pick && !keys.includes(S.pick)) S.pick = '';
-    const lbl = k => S.mode==='day' ? fmtDate(k) + (k===today ? ' (วันนี้)' : '') : S.mode==='month' ? monLabel(k) : 'ปี ' + k, q = S.q.trim().toLowerCase();
-    const list = tab.filter(x=>(cust ? (!S.from || x.d >= S.from) && (!S.to || x.d <= S.to) : !S.pick || key(x.d)===S.pick) && (!q || [DOC.code, DOC.title, x.d, fmtDate(x.d), dmy(x.d), find(x)].join(' ').toLowerCase().includes(q)));
+    const today = curSlot().date, tab = grp(S.st), q = S.q.trim();   /* พิมพ์ค้นหา = หาทุกวัน */
+    const list = tab.filter(x=>pickHit(x.d, S.pick, q) && qHit(q, x.d, [DOC.code, DOC.title, 'QC', find(x)]));
     const per = 10, pages = Math.max(1, Math.ceil(list.length / per)); if (S.pg >= pages) S.pg = pages - 1;
     const svg = (p, w) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w || 1.8}">${p}</svg>`;
     return `<div class="hstats ql-st">${cards.map(([k, t, ic])=>`<button class="hstat ${S.st===k ? 'on' : ''}" data-lst="${k}"><span class="t">${svg(LI[ic])}${t}</span><b>${grp(k).length}<span>ใบ</span></b></button>`).join('')}</div>
       <div class="card hpanel"><div class="htools">
-          <label class="dsearch">${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input data-lq type="search" value="${esc(S.q)}" placeholder="ค้นหาวันที่ เช่น 2026/10/01" autocomplete="off"></label>
-          <div class="seg">${[['day','รายวัน'],['month','รายเดือน'],['year','รายปี'],['custom','กำหนดเอง']].map(([k, t])=>`<button class="${S.mode===k ? 'on' : ''}" data-lmode="${k}">${t}</button>`).join('')}</div>
-          ${cust ? `<div class="hrange"><input type="date" data-lfrom value="${S.from}" max="${S.to}" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" data-lto value="${S.to}" min="${S.from}" aria-label="ถึงวันที่"></div>`
-            : `<select class="ql-pick" data-lpick aria-label="เลือกช่วงเวลา"><option value="">${{ day:'ทุกวัน', month:'ทุกเดือน', year:'ทุกปี' }[S.mode]}</option>${keys.map(k=>`<option value="${k}" ${k===S.pick ? 'selected' : ''}>${lbl(k)}</option>`).join('')}</select>`}
-          <button class="btn hreload" data-lre title="โหลดข้อมูลล่าสุด" aria-label="โหลดข้อมูลล่าสุด">${svg('<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/>', 2)}</button>${extra || ''}</div>
+          <label class="dsearch">${svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input data-lq type="search" value="${esc(S.q)}" placeholder="ค้นหาวันที่ ชื่อฟอร์ม หรือรหัสฟอร์ม" aria-label="ค้นหาเอกสาร" autocomplete="off"></label>
+          ${dayBox(S.id+'Pick', S.pick, tab.map(x=>x.d), today)}${clrBtn(S.id, q, S.pick)}${extra || ''}</div>
         <div class="tbwrap"><table class="tb htb"><thead><tr><th>วันที่</th><th>รหัส/ชื่อฟอร์ม</th><th>บันทึก</th><th>เกินเกณฑ์</th><th>สถานะ / ขั้น</th><th>ส่งเมื่อ</th><th>เวลา</th><th style="text-align:right">เปิด</th></tr></thead>
           <tbody>${list.slice(S.pg * per, S.pg * per + per).map(row).join('') || `<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">${none || 'ไม่พบเอกสาร'}</td></tr>`}</tbody></table></div>
         <div class="hfoot"><span class="muted">หน้า ${S.pg + 1} / ${pages}</span><div class="grow"></div><button class="btn" data-lpg="-1" ${S.pg===0 ? 'disabled' : ''}>ก่อนหน้า</button><button class="btn" data-lpg="1" ${S.pg >= pages - 1 ? 'disabled' : ''}>ถัดไป</button></div></div>`;
@@ -1650,37 +1726,34 @@
   function listBind(rel, S, re){
     rel.addEventListener('click', e=>{ const g = a => e.target.closest('[' + a + ']'); let b;
       if ((b = g('data-lst'))){ S.st = b.dataset.lst; S.pick = ''; S.pg = 0; return re(); }
-      if ((b = g('data-lmode'))){ S.mode = b.dataset.lmode; S.pick = ''; S.pg = 0; return re(); }
-      if ((b = g('data-lpg'))){ if (!b.disabled){ S.pg += +b.dataset.lpg; re(); } return; }
-      if (g('data-lre')){ re(); toast('โหลดล่าสุดแล้ว'); } });
+      if ((b = g('data-lpg')) && !b.disabled){ S.pg += +b.dataset.lpg; re(); } });
+    DPX[S.id] = () => { S.q = S.pick = ''; S.pg = 0; re(); };
     rel.addEventListener('input', e=>{ if (!e.target.matches('[data-lq]')) return; S.q = e.target.value; S.pg = 0; const c = e.target.selectionStart; re(); const i = rel.querySelector('[data-lq]'); i.focus(); try { i.setSelectionRange(c, c); } catch(_){} });
-    rel.addEventListener('change', e=>{ const t = e.target; if (t.matches('[data-lpick]')) S.pick = t.value;
-      else if (t.matches('[data-lfrom]')){ S.from = t.value; if (S.to && S.from > S.to) S.to = S.from; } else if (t.matches('[data-lto]')){ S.to = t.value; if (S.from && S.to && S.to < S.from) S.from = S.to; } else return;
-      S.pg = 0; re(); });
+    rel.addEventListener('change', e=>{ if (e.target.id===S.id+'Pick'){ S.pick = e.target.value; S.pg = 0; re(); } });
   }
   /* หน้าเอกสารรอตรวจสอบ: ตารางแบบเดียวกับหน้าเอกสาร QC / พนักงาน (21/12/2026) · ลูกศร = เปิดเอกสาร (ปุ่มอนุมัติ/ตีกลับอยู่ในเอกสาร) */
   const rvPill = x => x.st==='sent' ? '<span class="hst sent">รอหัวหน้าแผนก QC</span>' : x.st==='final' ? '<span class="hst done">เสร็จสมบูรณ์</span>'
-    : x.st==='returned' ? `<span class="hst ret">ตีกลับให้ QC</span>${x.note ? `<small class="qd-note">“${esc(x.note)}”</small>` : ''}` : '<span class="hst todo">–</span>';
+    : x.st==='returned' ? '<span class="hst ret">ตีกลับให้ QC</span>' : '<span class="hst todo">–</span>';
   function rvPage(rel){
     const all = seeDates().map(d=>Object.assign({ d }, subOf(d)));
     const W = waitKey(), DN = rt().dn;
     const grp = { wait: all.filter(x=>x.st===W), done: all.filter(x=>DN.includes(x.st)), returned: all.filter(x=>x.st==='returned') };
-    rel.innerHTML = listHtml(rq, [['all','ทั้งหมด','doc'], ['wait', rt().wait, 'wait'], ['done', rt().done, 'ok'], ['returned','เอกสารตีกลับ','ret']], k=>k==='all' ? all : grp[k] || [], x=>rowHtml(x, x.at, `${rvPill(x)}${x.st===W && x.back ? `<small class="qd-note">↩ ${esc(x.back.role)} ตีกลับมา</small>` : ''}`, 'data-rqopen', x.by),
+    rel.innerHTML = listHtml(rq, [['wait', rt().wait, 'wait'], ['done', rt().done, 'ok'], ['returned','เอกสารตีกลับ','ret'], ['all','ประวัติ','hist']], k=>k==='all' ? all : grp[k] || [], x=>rowHtml(x, x.at, rvPill(x), 'data-rqopen', x.by),
       x=>[x.by, x.st==='final' ? 'เสร็จสมบูรณ์' : x.st==='returned' ? 'ตีกลับ' : 'รอ ' + (AT[x.st] || '')].join(' '), '', rq.st==='wait' ? 'ไม่มีเอกสาร' + rt().wait : '');
     updRvBadge();
   }
   function bindRv(rel){
     rel.addEventListener('click', e=>{
-      const o = e.target.closest('[data-rqopen]'); if (o){ if (o.disabled) return; qcDate = o.dataset.rqopen; selH = ''; qcRO = false; setView('qc');
+      const o = e.target.closest('[data-rqopen]'); if (o){ if (o.disabled) return; qcDate = o.dataset.rqopen; selH = ''; qcMode = 'doc'; setView('qc');
         if (o.closest('tr')) return window.scrollTo(0, 0);   // จากรายการ: เริ่มที่หัวเอกสาร
-        if (o.matches('button')){ const f = document.querySelector('#v-qc .qx-hdedit'); if (f) f.scrollIntoView({ block:'start' }); } return; }
+return; }
     });
     listBind(rel, rq, () => rvPage(rel));
   }
 
   /* ---------- หน้า "เอกสาร QC" (เมนูแรกของ QC · ดูเฉพาะเอกสารของ QC) ----------
      1 วันผลิต = เอกสาร F-QC-02.1 หนึ่งใบ · สถานะคิดจากรอบตรวจที่ถึงเวลาแล้วแต่ยังไม่มีผล (ค่า หรือ เหตุผล) */
-  let dq = { st:'all', q:'', mode:'day', pick:'', from:'', to:'', pg:0 };   // st: all | todo | done | ret
+  let dq = { id:'dq', st:'todo', q:'', pick:'', pg:0 };   // st: todo | done | ret | all (= ประวัติ · เรียงและเริ่มที่ ยังไม่กรอก แบบพนักงาน 23/12)
   const groupDone = (d, g, h) => COLS.some(c=>c.g===g && !c.text && has(sheetRow(d, h)[c.k]));
   function docStat(d){
     const R0 = roundsOf(d), c = curSlot();
@@ -1701,51 +1774,19 @@
     /* ตารางแบบเดียวกับ "เอกสาร WIP1" ของพนักงาน (21/12/2026): วันที่ · รหัส/ชื่อฟอร์ม · สถานะ/ขั้น · ส่งเมื่อ · เวลา · ลูกศรเปิดเอกสาร */
     const pill = x => x.sub && x.sub.st==='sent' ? '<span class="hst sent">รอหัวหน้าแผนก QC</span>'
       : x.sub && x.sub.st==='final' ? '<span class="hst done">เสร็จสมบูรณ์</span>'
-      : isRet(x) && x.sub.recall ? `<span class="hst todo">ดึงกลับมาแก้ · รอส่งใหม่</span>${x.sub.note ? `<small class="qd-note">“${esc(x.sub.note)}”</small>` : ''}`
-      : isRet(x) ? `<span class="hst ret">ถูกตีกลับ</span>${x.sub.note ? `<small class="qd-note">“${esc(x.sub.note)}”</small>` : ''}`
-      : !x.started ? `<span class="hst todo">${issued()[x.d] ? 'เบิกแล้ว · ยังไม่กรอก' : 'ยังไม่เริ่ม'}</span>${issued()[x.d] ? `<small class="qd-note">เบิกโดย ${esc(issued()[x.d].by)} · ${elogTime(issued()[x.d].at)} <button type="button" class="qi-x" data-qdunissue="${x.d}">ยกเลิกเบิก</button></small>` : ''}`
+      : isRet(x) && x.sub.recall ? '<span class="hst todo">ดึงกลับมาแก้ · รอส่งใหม่</span>'
+      : isRet(x) ? '<span class="hst ret">ถูกตีกลับ</span>'
+      : !x.started ? `<span class="hst todo">ยังไม่เริ่ม</span>`
       : x.fill && !x.miss.length && x.d < today ? '<span class="hst todo">ครบแล้ว · รอส่ง</span>'
       : `<span class="hst todo">กำลังบันทึก</span>`;
-    rel.innerHTML = listHtml(dq, [['all','ทั้งหมด','doc'], ['todo','ยังไม่กรอก','pen'], ['done','ส่งแล้ว','ok'], ['ret','เอกสารตีกลับ','ret']], k=>grp[k] || all, x=>rowHtml(x, sentL(x) && x.sub.at, pill(x), 'data-qdopen', sentL(x) && x.sub.by),
-      x=>pill(x).replace(/<[^>]*>/g, ' '), '<button class="qd-new" data-qdissue>＋ เบิกเอกสาร</button>');
-  }
-  /* เบิกเอกสาร: เลือกฟอร์ม + วันผลิต (ย้อนหลังได้ รวมเดือนก่อน) แล้วเปิดใบของวันนั้นไปกรอก */
-  function issuePop(){
-    const today = curSlot().date, M = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
-    const p = popOpen(`<div class="hd"><h3>เบิกเอกสาร</h3><button class="xb" data-hclose aria-label="ปิด">✕</button></div>
-      <div class="bd"><div class="qi" id="qiCal"></div></div>
-      <div class="ft"><button class="btn" data-hclose>ยกเลิก</button><button class="btn primary" id="qiOk"></button></div>`);
-    if (!p) return;
-    p.querySelector('.box').classList.add('why-pop', 'qi-box');
-    const cal = p.querySelector('#qiCal'), ok = p.querySelector('#qiOk');
-    const kind = d => !canEdit(d) || ['sent','approved','checked','final'].includes((subOf(d) || {}).st) ? 'sent' : dates().includes(d) && (docStat(d).started || issued()[d] || subOf(d)) ? 'have' : 'new';
-    let day = today, mon = today.slice(0, 7);
-    const draw = foc => {
-      const [y, m] = mon.split('-').map(Number), lead = (new Date(y, m - 1, 1).getDay() + 6) % 7, n = new Date(y, m, 0).getDate();   // สัปดาห์เริ่มวันจันทร์
-      cal.innerHTML = `<div class="qi-m"><button type="button" data-qim="-1" aria-label="เดือนก่อน">‹</button><b aria-live="polite">${M[m - 1]} ${y}</b><button type="button" data-qim="1" aria-label="เดือนถัดไป" ${mon >= today.slice(0, 7) ? 'disabled' : ''}>›</button></div>
-        <div class="qi-c">${['จ','อ','พ','พฤ','ศ','ส','อา'].map(t=>`<span>${t}</span>`).join('')}${'<i></i>'.repeat(lead)}${Array.from({ length:n }, (_, k)=>{ const d = `${mon}-${String(k + 1).padStart(2, '0')}`, fu = d > today, doc = !fu && kind(d)!=='new';
-          return `<button type="button" data-qiday="${d}" class="${d===day ? 'on' : ''} ${d===today ? 'now' : ''} ${doc ? 'doc' : ''}" aria-pressed="${d===day}" aria-label="${dmy(d)}${d===today ? ' วันนี้' : ''}${doc ? ' มีเอกสารแล้ว' : ''}" ${fu ? 'disabled' : ''}>${k + 1}</button>`; }).join('')}</div>
-        <p class="qi-k"><i></i>มีเอกสารแล้ว</p>`;
-      const k = day ? kind(day) : ''; ok.disabled = !day; ok.textContent = !day ? 'เลือกวันที่ก่อน' : k==='sent' ? 'ดูเอกสาร' : k==='have' ? 'กรอกต่อ' : 'เบิกเอกสาร';
-      const f = foc && cal.querySelector(foc); if (f) f.focus({ preventScroll:true }); };
-    cal.onclick = e => { const b = e.target.closest('button'); if (!b || b.disabled) return;
-      if (b.dataset.qiday){ day = b.dataset.qiday; return draw(`[data-qiday="${day}"]`); }
-      const [y, m] = mon.split('-').map(Number); mon = ymd(new Date(y, m - 1 + +b.dataset.qim, 1, 12)).slice(0, 7);
-      if (day.slice(0, 7)!==mon) day = mon===today.slice(0, 7) ? today : '';   // เดือนอื่นต้องกดเลือกวันเอง กันเบิกผิดวัน
-      draw(`[data-qim="${b.dataset.qim}"]`); };
-    ok.onclick = () => { const d = day; if (!d) return; const k = kind(d);
-      if (k==='new'){ issued()[d] = { at: nowIso(), by: me().name, uid: me().id }; save(); toast(`เบิกเอกสารวันที่ ${dmy(d)} แล้ว`); }
-      popClose(); Object.assign(dq, { st:'all', q:'', mode:'day', pick:'', pg:0 });
-      qcDate = d; selH = ''; qG = ''; qcRO = k==='sent'; setView('qc'); window.scrollTo(0, 0); };
-    draw(); setTimeout(()=>{ const b = cal.querySelector('.on'); if (b) b.focus({ preventScroll:true }); }, 30);
+    rel.innerHTML = listHtml(dq, [['todo','ยังไม่กรอก','pen'], ['done','ส่งแล้ว','ok'], ['ret','เอกสารตีกลับ','ret'], ['all','ประวัติ','hist']], k=>grp[k] || all, x=>rowHtml(x, sentL(x) && x.sub.at, pill(x), 'data-qdopen', sentL(x) && x.sub.by),
+      x=>pill(x).replace(/<[^>]*>/g, ' '));
   }
   function bindDocs(rel){
     const re = () => docsPage(rel);
     rel.addEventListener('click', e=>{
       if (e.target.closest('button[disabled]')) return;
-      if (e.target.closest('[data-qdissue]')) return issuePop();
-      const un = e.target.closest('[data-qdunissue]'); if (un){ const d = un.dataset.qdunissue; if (docStat(d).started) return re(); delete issued()[d]; save(); re(); return toast(`ยกเลิกเบิกเอกสารวันที่ ${dmy(d)} แล้ว`); }
-      const o = e.target.closest('[data-qdopen]'); if (o){ qcDate = o.dataset.qdopen; selH = ''; qcRO = false; setView('qc');
+      const o = e.target.closest('[data-qdopen]'); if (o){ qcDate = o.dataset.qdopen; selH = ''; qcMode = 'doc'; setView('qc');
         return window.scrollTo(0, 0); }
     });
     listBind(rel, dq, re);
@@ -1866,7 +1907,6 @@
   }
   const SUM_CSS = `
     .qi{display:flex;flex-direction:column;gap:12px;padding-bottom:10px}
-    .qi-x{all:unset;cursor:pointer;margin-left:6px;color:#9A4A3A;text-decoration:underline;text-underline-offset:3px}.qi-x:focus-visible{outline:2px solid var(--focus)}
     .qm{display:flex;flex-direction:column;gap:12px}
     .qm-hd{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.qm-hd h2{margin:0;font-size:22px;color:var(--forest)}
     .qm-f{display:flex;align-items:center;gap:8px;font-size:14px;color:var(--muted)}.qm-f select,.qm-f input{height:42px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:14.5px;background:#fff;color:var(--ink);max-width:320px}
@@ -1907,6 +1947,6 @@
     icon:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>' };
   const SUM_VIEW = { id:'qcsum', label:'แดชบอร์ด QC', roles:['qm'], render: sumPage,
     icon:'<path d="M3 21h18"/><path d="M6 17V11M11 17V6M16 17v-4M20 17V9"/>' };
-  window.QC_EXT = { init, page, badCount, views: [DOCS_VIEW, RV_VIEW, ROUND_VIEW]   /* แดชบอร์ด QC เอาออกแล้ว (DASH_VIEW, SUM_VIEW ไม่ได้ใช้ · อยากได้คืนให้ใส่ SUM_VIEW ไว้ตัวแรก) */ };
+  window.QC_EXT = { init, page, open: m => { if (view==='qc' && qcMode===m) return; qcMode = m; setView('qc'); }, badCount, views: [DOCS_VIEW, RV_VIEW, ROUND_VIEW]   /* แดชบอร์ด QC เอาออกแล้ว (DASH_VIEW, SUM_VIEW ไม่ได้ใช้ · อยากได้คืนให้ใส่ SUM_VIEW ไว้ตัวแรก) */ };
 })();
 

@@ -71,16 +71,6 @@ html.hv-head .side:not(:hover):not(:has(:focus-visible)) .nav a .hv-badge{positi
 .ar td.sa{color:#3F4A3B}.ar td.sa .mu{color:#9AA39A}
 
 /* คลังเอกสาร: 2 ส่วน · สลับ เอกสารตามแบบฟอร์ม / ดูเอกสารเต็มหน้า-พิมพ์ */
-.ar .arpt{display:flex;align-items:flex-end;gap:14px 16px;flex-wrap:wrap;padding:16px 20px;background:#F6F7F3;border-bottom:1px solid var(--line-soft)}
-.ar .arpt label{display:flex;flex-direction:column;gap:8px;font-size:14.5px;font-weight:600}
-.ar .arpt select.pdd{min-width:290px}
-.ar .arpt select{height:46px;border:1px solid var(--strong,#A9B4A3);border-radius:10px;padding:0 12px;font:inherit;font-size:15px;font-weight:400;background:#fff}
-.ar .arpt .fsel select{width:390px;max-width:100%}
-.ar .arpt .dw{display:flex;align-items:center;gap:6px}.ar .arpt .dsel select{width:300px}
-.ar .arpt .act{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
-.ar .arpt .ab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;color:#1B2A22;white-space:nowrap}
-.ar .arpt .ab:hover{background:var(--sunken)}
-.ar .arpt .ab.pr{background:var(--forest,#082F24);border-color:var(--forest,#082F24);color:#fff}.ar .arpt .ab.pr:hover{filter:brightness(1.15)}
 .ar .arpi{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:12px 20px;font-size:14.5px;color:#4B5547;border-bottom:1px solid var(--line-soft)}
 .ar .arpi .sp{flex:1}.ar .arpi .mu{color:#7F8B7B}
 .ar .arbox{background:#E4E8E0;padding:24px;overflow:auto}
@@ -92,7 +82,6 @@ html.hv-head .side:not(:hover):not(:has(:focus-visible)) .nav a .hv-badge{positi
 .ar .arsig div{border-top:1px solid #000;padding-top:6px}
 #arFull{position:fixed;inset:0;z-index:300;background:#E4E8E0;overflow:auto}
 #arFull .arfx{background:transparent;border-radius:0;padding:0;min-height:100%}
-#arFull .arpt{position:sticky;top:0;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.06)}
 #arFull .arbox{padding:28px;background:transparent}
 /* ช่องลงนามหัวหน้าแผนก ชิดขวาตำแหน่งเดิม */
 .ar .arsig .hd{grid-column:3}
@@ -101,19 +90,6 @@ html.hv-head .side:not(:hover):not(:has(:focus-visible)) .nav a .hv-badge{positi
 body.arfull-on{overflow:hidden}
 
 /* คลังเอกสาร ส่วนพิมพ์: เลือกช่วงเวลา + หลายใบ */
-.ar .arpt .psel{display:flex;flex-direction:column;gap:8px}.ar .arpt .psel .lb{font-size:14.5px;font-weight:600}
-.ar .arpt .pw{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.ar .arpt .sg{height:46px}.ar .arpt .sg button{padding:0 16px}
-.ar .arpt .sg button.half{background:rgba(255,255,255,.55);color:#1B2A22}
-.ar .arpt .pl{min-width:250px;height:46px;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;border:1px solid var(--strong,#A9B4A3);border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:#1B2A22;white-space:nowrap}
-.ar .arpt .rg{display:flex;align-items:center;gap:8px}
-.ar .arpt label.dfx{position:relative;display:block;width:158px;font-weight:400}
-.ar .arpt .dfx input{height:46px;width:100%;border:1px solid var(--strong,#A9B4A3);border-radius:10px;background:#fff;color:transparent;cursor:pointer;padding:0 12px;font:inherit}
-.ar .arpt .dfx input::-webkit-datetime-edit{opacity:0}
-.ar .arpt .dfx input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;opacity:0;cursor:pointer}
-.ar .arpt .dfx span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;color:#1B2A22}
-.ar .arpt .dfx span.ph{color:#8A9386}.ar .arpt .dfx .ci{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#5B6656}
-.ar .arpt .to{color:var(--muted);font-size:14px}
 .ar .arpi .act{display:flex;gap:10px;flex-wrap:wrap}
 .ar .arpi .ab{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;color:#1B2A22;white-space:nowrap}
 .ar .arpi .ab:hover{background:var(--sunken)}.ar .arpi .ab:disabled{opacity:.45;cursor:default}

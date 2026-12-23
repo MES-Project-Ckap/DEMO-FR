@@ -114,7 +114,7 @@ tr.jump.ok td{--jc:#D3EFD9}tr.jump.ed td{--jc:#FFF7CF}tr.jump.ed td.chg:not(.bad
 /* มือถือ: หน้าบันทึกการผลิตไม่กว้างล้นจอ */
 @media(max-width:640px){header .demo-tag{display:none}#formArea .fbar{flex-wrap:wrap;gap:8px;padding:12px 14px}#formArea .fbar .btn{flex:1 1 auto;justify-content:center}.esum .scards{flex-wrap:wrap}}
 /* แถบตีกลับของเอกสาร QC (qc.js): หัวข้อ · เหตุผล · ผู้ตีกลับ คนละบรรทัด */
-.qs-retnote{color:#5A1F19;font-size:14px;line-height:1.55}.qs-retnote b{display:block;margin-bottom:1px;color:#A3271C}.qs-retnote .qs-rn{display:block}.qs-retnote small{margin-top:2px}
+
 /* การ์ดหน้าเอกสารของ QC / หัวหน้า QC / หัวหน้าแผนก QC (qc.js) ให้หน้าตาเดียวกับการ์ดของพนักงาน: แถวเดียว · การ์ดที่เลือก = เขียวเข้ม · ไม่มีคำอธิบายย่อย */
 .qd .qd-cards{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:14px}
 @media(max-width:900px){.qd .qd-cards{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}}

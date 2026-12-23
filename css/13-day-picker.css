@@ -1,0 +1,71 @@
+/* เลือกวันที่แบบรายวัน: ช่องพิมพ์ + ปฏิทิน (js/core/day-picker.js) */
+.dpk{display:inline-flex;align-items:center;gap:6px;box-sizing:border-box;min-width:190px;height:46px;padding:0 6px 0 12px;border:1px solid var(--line);border-radius:12px;background:#fff}
+.dpk:focus-within{border-color:var(--focus)}
+.dpk.bad{border-color:var(--danger)}
+.dpk.hide{display:none}
+.dpk .dpk-i{flex:1;width:96px;min-width:0;border:0;outline:0;padding:0;background:none;font-size:15px;color:var(--ink)}
+.dpk .dpk-i::placeholder{color:var(--ink);opacity:1}
+.dpk-t{font-size:13px;color:var(--muted);white-space:nowrap}
+.dpk-b{display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:9px;background:none;color:var(--muted);cursor:pointer}
+.dpk-b:hover{background:var(--sunken);color:var(--ink)}
+#dpkPop{position:fixed;z-index:310;box-sizing:border-box;width:308px;padding:12px;border:1px solid var(--line);border-radius:14px;background:#fff;box-shadow:0 10px 28px rgba(8,47,36,.14)}
+#dpkPop button{border:0;background:none;cursor:pointer;border-radius:9px;color:var(--ink)}
+#dpkPop button:hover:not(:disabled){background:var(--sunken)}
+#dpkPop button:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
+#dpkPop button:disabled{color:#C3CAC2;cursor:default}
+.dpk-h{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;font-size:15px}
+.dpk-h button{width:40px;height:40px;font-size:22px;line-height:1}
+.dpk-g{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:2px}
+.dpk-g i{font-style:normal;font-size:12.5px;color:var(--muted);text-align:center;padding:4px 0}
+.dpk-g button{height:38px;font-size:14.5px}
+#dpkPop .dpk-g button:not(.dp-has):not(.dp-on):not(:disabled){color:var(--muted)}
+#dpkPop .dpk-g button.dp-has{color:var(--ok)}
+#dpkPop .dpk-g button.dp-now{box-shadow:inset 0 0 0 1px var(--line)}
+#dpkPop .dpk-g button.dp-on:not(:disabled){background:var(--forest);color:#fff;box-shadow:none}
+.dpk-e{margin:6px 2px 0;font-size:13px;color:var(--danger)}
+.dpk-e:empty{display:none}
+.dpk-f{display:flex;align-items:center;justify-content:space-between;margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.dpk-f button{height:38px;padding:0 12px;font-size:14.5px}
+.hhp .dpk{height:42px}
+#hDayBox{display:contents}
+@media (max-width:640px){.htools .hrange:not(.hide){display:flex;flex-wrap:wrap;width:100%}.htools .hrange input[type=date]{flex:1 1 120px;min-width:0;box-sizing:border-box}}
+/* สลับรายวัน / รายเดือน ในปฏิทิน */
+.dpk-v{display:flex;gap:4px;margin-bottom:6px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+.dpk-v button{flex:1;height:38px;font-size:14.5px}
+#dpkPop .dpk-v button:not(.dp-on){color:var(--muted)}
+#dpkPop .dpk-v button.dp-on{background:var(--sunken);color:var(--green)}
+.dpk-gm{grid-template-columns:repeat(3,minmax(0,1fr))}
+.dpk-gm button{height:46px}
+/* แถบค้นหาแบบกระทัดรัด (จอกว้าง · ทุกหน้าที่มีตารางเอกสาร): ช่องค้นหากว้างพอดี · อยู่ชิดขวาติดกับตัวกรอง */
+@media (min-width:901px){
+:is(#adTrk,.hpanel,#arFull) .htools{gap:8px;padding:10px 16px;justify-content:flex-end}
+:is(#adTrk,.hpanel,#arFull) .htools .dsearch{flex:0 1 330px;min-width:220px;border-radius:10px}
+:is(#adTrk,.hpanel,#arFull) .htools .dsearch input{min-width:0;padding:8px 0;font-size:14.5px}
+:is(#adTrk,.hpanel,#arFull) .htools :is(.dpk,select){height:40px;min-height:40px;border-radius:10px;font-size:14.5px}
+:is(#adTrk,.hpanel,#arFull) .htools .dpk{min-width:0;width:172px}
+:is(#adTrk,.hpanel,#arFull) .htools .dpk-wide{width:246px}
+:is(#adTrk,.hpanel,#arFull) .htools .dpk .dpk-i{font-size:14.5px}
+:is(#adTrk,.hpanel,#arFull) .htools select{padding-top:0;padding-bottom:0}
+:is(#adTrk,.hpanel,#arFull) .htools .btn.primary{height:40px;min-height:40px;border-radius:10px;font-size:14.5px}
+}
+/* ปุ่มยกเลิกการค้นหา: อยู่ท้ายสุด หลังช่องวันที่ */
+.dpk-x{order:9;display:inline-flex;align-items:center;gap:6px;height:40px;min-height:40px;padding:0 12px;border-radius:10px;font-size:14.5px;font-weight:400;white-space:nowrap}
+@media (max-width:640px){.dpk-x{width:100%;justify-content:center}.htools .dpk{width:100%}}
+/* ช่องค้นหาพื้นขาว มีเส้นขอบ เหมือนช่องวันที่ */
+:is(#adTrk,.hpanel,#arFull) .htools .dsearch{background:#fff}
+:is(#adTrk,.hpanel,#arFull) .htools .dsearch:not(:has(:focus-visible)){border-color:var(--line)}
+/* กำหนดเอง (ช่วงวันที่) ในปฏิทิน */
+.dpk-wide{min-width:246px}
+.hhf .hhp .dpk-b{border:0;padding:0;min-height:0;background:none}
+.hhf .hhp .dpk .dpk-i{font-size:14.5px}
+.dpk-r{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:13.5px;color:var(--muted)}
+#dpkPop .dpk-ri{flex:1;width:0;min-width:0;height:38px;box-sizing:border-box;padding:0 10px;border:1px solid var(--line);border-radius:9px;outline:0;background:#fff;font:inherit;font-size:14.5px;color:var(--ink)}
+#dpkPop .dpk-ri::placeholder{color:var(--muted);opacity:1}
+#dpkPop .dpk-ri.dp-at{border-color:var(--focus)}
+#dpkPop .dpk-ri.bad{border-color:var(--danger)}
+#dpkPop .dpk-g button.dp-in{background:var(--sunken)}
+@media (max-width:640px){.dpk-wide{min-width:0;width:100%;padding:0 2px 0 8px;gap:2px}.dpk-wide .dpk-i{font-size:12.5px!important}.dpk-wide .dpk-b{width:28px}}
+/* ดูเต็มหน้า / พิมพ์: แถวค้นหาเดียวกับหน้าตรวจและติดตามเอกสาร */
+:is(#adTrk,#arFull) .htools .arpfs{width:140px;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:10px;font-size:14.5px}
+@media (max-width:640px){:is(#adTrk,#arFull) .htools .arpfs{width:100%;height:46px;border-radius:12px;font-size:15px}}
+#arFull .htools{background:#fff}
