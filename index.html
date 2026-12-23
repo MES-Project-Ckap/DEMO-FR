@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600;700&display=swap"><!-- ฟอนต์ตารางออฟฟิศ/คลังเอกสาร ตามตัวอย่างโรงแป้ง -->
+<title>Ckapsweet · WIP1 (เดโม)</title>
+<meta name="claude:search" content="Demo production-entry web app for a syrup plant work-in-process sheet. Staff fill hourly readings in tabs, review them in a check popup, then confirm to save; saved hours appear in a spreadsheet-style document with PDF and Excel export. Dark green sidebar layout like a factory MES.">
+<link rel="stylesheet" href="css/01-base.css">
+<link rel="stylesheet" href="css/02-entry.css">
+<link rel="stylesheet" href="css/03-documents.css">
+<link rel="stylesheet" href="css/04-dashboard-tour.css">
+<link rel="stylesheet" href="css/05-handover.css">
+<link rel="stylesheet" href="css/06-reports.css">
+<link rel="stylesheet" href="css/07-login-timeline.css">
+<link rel="stylesheet" href="css/08-data-officer.css">
+<link rel="stylesheet" href="css/09-navigation.css">
+<link rel="stylesheet" href="css/10-archive.css">
+<link rel="stylesheet" href="css/11-form-builder.css">
+<link rel="stylesheet" href="css/12-qc-shared.css">
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand"><div class="logo"><img src="assets/ckap-logo.svg" alt=""></div><div><b>Ckapsweet</b><small>ระบบบันทึกการผลิต</small></div></div>
+    <nav class="nav">
+      <a data-go="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg><span>แดชบอร์ด</span></a>
+      <a data-go="entry"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg><span>บันทึกการผลิต</span></a>
+      <a data-go="hand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h11l-3-3M17 17H6l3 3"/></svg><span>ส่งกะ</span></a>
+      <a data-go="dash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></svg><span>เอกสาร WIP1</span></a>
+      <a data-go="biz"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3v18h18"/><rect x="7" y="11" width="3" height="6" rx="1"/><rect x="12" y="7" width="3" height="10" rx="1"/><rect x="17" y="13" width="3" height="4" rx="1"/></svg><span>แดชบอร์ดการผลิต</span></a>
+      <a data-go="sum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>สรุปผล WIP1</span></a>
+      <a data-go="arch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8"/><path d="M10 12h4"/></svg><span>คลังเอกสาร</span></a>
+      <a data-go="qc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.7 3h10.6a2 2 0 0 0 1.7-3l-5-9V3"/><path d="M7.5 14h9"/></svg><span>ผลตรวจ QC</span><b class="qcnb hide" id="qcNb"></b></a>
+      <a data-go="settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg><span>ตั้งค่า</span></a>
+    </nav>
+    <button class="me" id="meBox" type="button" title="บัญชีผู้ใช้"></button>
+    <div id="userPop" class="hide"></div>
+  </aside>
+
+  <section class="main">
+    <header class="top"><h1 id="pageTitle"></h1><span class="meta hrmeta" id="hrMeta" hidden></span><span class="meta" id="pageMeta">WIP1 บันทึกการควบคุม Work in-process 1 · แผนกโรงน้ำเชื่อม · <span class="mono">F-FR-XXX</span></span><span class="clock mono" id="clock"></span><button type="button" class="tourbtn" id="btnTour" title="สอนใช้งาน"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5v.4"/><path d="M12 17h.01"/></svg><span>สอนใช้งาน</span></button><span class="demo-tag">เดโม</span></header>
+    <div id="qcAlertBar" class="qab hide"></div>
+
+    <!-- ========== แดชบอร์ดการผลิต (Dashboard Summary) ========== -->
+    <div class="page hide" id="v-biz"></div>
+
+    <!-- ========== สรุปผล WIP1 ========== -->
+    <div class="page hide" id="v-sum"></div>
+
+    <!-- ========== QC (placeholder) ========== -->
+    <div class="hide" id="qcBackAd"><button type="button"><i><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></i>กลับไปตรวจและติดตามเอกสาร</button></div>
+    <div class="page hide" id="v-qc"><div class="qcph"><h2>หน้าจอบันทึกผล QC</h2><p>อยู่ระหว่างออกแบบ — จะใช้บันทึก pHQC / Flow และผลตรวจอื่น ๆ ที่เป็นช่องสีเขียวใน Excel<br>ผลที่บันทึกที่นี่จะไปแสดงในช่องสีเทา "ผลจาก QC" ของหน้าบันทึกผลผลิต</p><button class="btn" onclick="setView('dash')">ดูเอกสาร WIP1</button></div></div>
+
+    <!-- ========== OPERATOR DASHBOARD ========== -->
+    <div class="page hide" id="v-home"></div>
+
+    <!-- ========== ส่งกะ / รับกะ (F-FR-19) ========== -->
+    <div class="page hide" id="v-hand"></div>
+
+    <!-- ========== DASHBOARD ========== -->
+    <div class="page hide" id="v-adrec"><div class="adtk"><h2>งานบันทึก</h2><div style="padding:90px 20px;text-align:center;color:var(--muted);font-size:15px">หน้านี้อยู่ระหว่างออกแบบ</div></div></div><!-- ออฟฟิศ: งานบันทึก (หน้าว่างไว้ก่อน) -->
+    <div class="page hide" id="v-dash">
+      <div id="adTrk" class="hide"></div>
+      <div class="hstats" id="hStats"></div>
+      <div id="hAlert"></div>
+      <div class="card hpanel">
+        <div class="htools">
+          <label class="dsearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="hQ" type="search" placeholder="ค้นหาวันที่ เช่น 2026/10/01"></label>
+          <div class="seg" id="hMode"><button data-hm="day">รายวัน</button><button data-hm="month">รายเดือน</button><button data-hm="year">รายปี</button><button data-hm="custom">กำหนดเอง</button></div>
+          <select id="hPick" aria-label="เลือกช่วงเวลา"></select>
+          <div class="hrange hide" id="hRangeBox"><input type="date" id="hFrom" aria-label="ตั้งแต่วันที่"><span>ถึง</span><input type="date" id="hTo" aria-label="ถึงวันที่"></div>
+          <button class="btn hreload" id="hReload" title="โหลดข้อมูลล่าสุด"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"/></svg></button>
+        </div>
+        <div class="tbwrap"><table class="tb htb" id="hTable"></table></div>
+        <div class="hfoot"><span class="muted" id="hPage"></span><div class="grow"></div><button class="btn" id="hPrev">ก่อนหน้า</button><button class="btn" id="hNext">ถัดไป</button></div>
+      </div>
+    </div>
+
+    <!-- ========== ENTRY ========== -->
+    <div class="page" id="v-entry">
+      <div class="now" id="nowBar" style="display:none"></div>
+      <div class="entry">
+        <div id="formArea"></div>
+      </div>
+      <div id="shiftBar"></div>
+      <div class="sectitle"><h2>ตัวอย่างเอกสารที่บันทึก</h2><span class="chip ok">อัปเดตทันทีเมื่อกดบันทึก</span><div class="grow"></div>
+        <button class="btn primary" id="btnEntryPdf" style="display:none">ส่งออก PDF</button><button class="btn" id="btnEntryXlsx" style="display:none">ส่งออก Excel</button><button class="btn pillbtn demobtn" id="btnFull24" title="เดโม: เติมข้อมูลจำลองให้ครบ 24 ชั่วโมงของวันนี้"></button><button class="btn pillbtn" id="btnFullDoc">ดูเอกสารเต็ม</button></div>
+      <div class="card preview" id="preview" style="overflow:hidden"></div>
+    </div>
+
+    <!-- ========== DOCS ========== -->
+    <div class="page hide" id="v-docs">
+      <div id="docList">
+        <div class="dhead"><div><h2>เอกสาร WIP1</h2><p>ค้นหาและเปิดดูเอกสารบันทึกการผลิต แยกตามวัน เดือน หรือปี</p></div></div>
+        <div class="dtools card">
+          <label class="dsearch"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><input id="docQ" type="search" placeholder="ค้นหา วันที่ (เช่น 2026/10/01) เดือน รหัสเอกสาร หรือสถานะ"></label>
+          <div class="seg" id="docMode"><button data-dm="day" class="on">รายวัน</button><button data-dm="month">รายเดือน</button><button data-dm="year">รายปี</button></div>
+          <select id="docPick" aria-label="เลือกช่วงเวลา"></select>
+        </div>
+        <div class="dsum" id="docSum"></div>
+        <div id="docGroups"></div>
+      </div>
+      <div id="docDetail" class="hide"></div>
+    </div>
+
+    <!-- ========== SETTINGS ========== -->
+    <div class="page hide" id="v-settings">
+      <div class="sectitle" style="margin-top:0"><h2>เกณฑ์ควบคุมและตัวเลือก</h2><div class="grow"></div><button class="btn danger" id="btnReset">ล้างข้อมูลเดโมทั้งหมด</button><button class="btn primary" id="btnSaveSet">บันทึกการตั้งค่า</button></div>
+      <div class="setgrid" id="setForm"></div>
+    </div>
+  </section>
+</div>
+<div id="print"></div>
+<div class="toast" id="toast"></div>
+<div id="rvPop" class="hide"></div>
+<div id="tpPop" role="dialog" aria-label="เลือกเวลา"></div>
+<div id="login" class="hide">
+  <div class="lside">
+    <div class="brand"><div class="logo"><img src="assets/ckap-logo.svg" alt=""></div><div><b>Ckapsweet</b><small>ระบบบันทึกการผลิต</small></div></div>
+    <h2>แผนกโรงน้ำเชื่อม<br>WIP1 Work in-process 1</h2>
+    <p>บันทึกผลผลิตรายชั่วโมง ส่งกะ–รับกะ และติดตามคุณภาพการผลิต</p>
+    <div class="lfoot">เดโม · ข้อมูลเก็บในเครื่องนี้เท่านั้น</div>
+  </div>
+  <div class="lmain"><form class="lcard" id="loginForm" autocomplete="off">
+    <h3>เข้าสู่ระบบ</h3><p class="sub">เลือกตำแหน่ง แล้วเลือกชื่อและใส่รหัสผ่าน</p>
+    <span class="lbl">ตำแหน่ง</span><div class="roles" id="lRoles"></div>
+    <label class="lbl" for="lUser">ชื่อผู้ใช้</label><select id="lUser"></select>
+    <label class="lbl" for="lPin">รหัสผ่าน</label><input id="lPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••">
+    <div class="lerr" id="lErr"></div>
+    <button class="lgo" type="submit">เข้าสู่ระบบ</button>
+    <div class="lhint">เดโม: ทุกบัญชีใช้รหัส <b class="mono">1234</b></div>
+  </form></div>
+</div>
+
+<!-- ส่วนขยายของหัวหน้ากะ/หัวหน้าแผนก (ผู้ทวน) แยกไฟล์ให้ทำงานคู่ขนานได้ · ดู HANDOFF-หัวหน้ากะ.md -->
+<!-- ลำดับไฟล์มีผล ห้ามสลับ: ไฟล์ล่างใช้ของจากไฟล์บน -->
+<script src="js/head/head.js"></script>
+<script src="js/qc/qc.js"></script>
+<script src="js/core/store.js"></script>
+<script src="js/data-officer/forms-users.js"></script>
+<script src="js/core/extensions.js"></script>
+<script src="js/core/production.js"></script>
+<script src="js/operator/entry.js"></script>
+<script src="js/operator/documents.js"></script>
+<script src="js/data-officer/documents.js"></script>
+<script src="js/data-officer/history.js"></script>
+<script src="js/paper/document.js"></script>
+<script src="js/paper/excel.js"></script>
+<script src="js/core/settings.js"></script>
+<script src="js/operator/handover.js"></script>
+<script src="js/operator/dashboard.js"></script>
+<script src="js/reports/summary.js"></script>
+<script src="js/reports/production-dashboard.js"></script>
+<script src="js/core/tour.js"></script>
+<script src="js/reports/overview.js"></script>
+<script src="js/core/login.js"></script>
+<script src="js/core/navigation.js"></script>
+<script src="js/operator/entry-review.js"></script>
+<script src="js/core/clock-demo.js"></script>
+<script src="js/qc/shared.js"></script>
+<script src="js/core/start.js"></script>
+</body>
+</html>

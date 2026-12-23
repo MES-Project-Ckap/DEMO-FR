@@ -1,0 +1,12 @@
+# ไฟล์สำรองและไฟล์ส่งต่อ: ใช้ git แทนแล้ว
+backup/
+*.zip
+
+# ความลับและไฟล์ในเครื่อง
+.env
+.env.*
+*.log
+.DS_Store
+Thumbs.db
+.claude/
+.vscode/

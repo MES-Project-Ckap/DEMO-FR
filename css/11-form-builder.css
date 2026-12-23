@@ -1,0 +1,98 @@
+/* จัดการฟอร์มเอกสาร: ดูฟอร์มปัจจุบันเป็นเอกสาร */
+#admPop .box.wide{width:min(1500px,96vw)}
+#admPop .afdoc{background:#E4E8E0;padding:20px}
+#admPop .afpg{background:#fff;padding:18px 20px 22px;width:max-content;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.1);color:#000}
+#admPop .afpg table.xl{width:var(--xlw) !important;min-width:0 !important}
+#admPop .afpg table.xl .sa,#admPop .afpg table.xl .sb,#admPop .afpg table.xl th{position:static !important}
+
+/* จัดการฟอร์มเอกสาร › แก้ไขฟอร์ม (แก้ในเอกสาร) */
+#admPop .afed{display:flex;flex-direction:column;gap:12px}
+#admPop .afmeta{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px 12px}
+#admPop .afmeta label{margin:0}
+@media(max-width:1100px){#admPop .afmeta{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#admPop .aftool{display:flex;align-items:center;gap:8px;flex-wrap:wrap}#admPop .aftool .grow{flex:1}
+#admPop .afadded{display:flex;gap:6px;flex-wrap:wrap;font-size:13.5px}
+#formArea .f[data-f^="x_"] .msg.hint{display:block !important;font-size:12.5px;color:var(--muted);margin-top:4px;max-width:220px}   /* คำอธิบายที่ออฟฟิศตั้งให้ช่องที่เพิ่ม */
+#admPop .afxcfg{flex:none;max-height:170px;overflow:auto;border:1px solid var(--line-soft);border-radius:12px;padding:8px 12px;background:#FAFBF7;font-size:13.5px}
+#admPop .afxh{display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline;margin-bottom:6px}#admPop .afxh .mu{font-size:12.5px}
+#admPop .afxcfg table{width:100%;border-collapse:collapse}#admPop .afxcfg th{text-align:left;font-weight:600;font-size:12.5px;color:var(--muted);padding:2px 6px}
+#admPop .afxcfg td{padding:3px 6px;vertical-align:middle}
+#admPop .afxdel{border:1px solid #F3C7C1;background:#fff;color:#B42318;width:30px;height:30px;border-radius:50%;cursor:pointer;font-size:17px;line-height:1}#admPop .afxdel:hover{background:#FDEEEC}
+#admPop .afxcfg input{width:100%;height:34px;border:1px solid var(--line);border-radius:8px;padding:0 10px;font:inherit;background:#fff}
+#admPop .afchip{display:inline-flex;align-items:center;gap:6px;padding:4px 6px 4px 10px;border-radius:99px;background:#EAF1E4;color:#1D5634}
+#admPop .afchip button{border:0;background:#fff;color:#B42318;width:20px;height:20px;border-radius:50%;cursor:pointer;line-height:1}
+#admPop .afed .afdoc{background:#E4E8E0;padding:18px;overflow:auto;max-height:62vh;border-radius:10px}
+#admPop .fedit .fe{cursor:text;outline:1px dashed transparent;outline-offset:-3px}
+#admPop .fedit .fe:hover{outline-color:#6D9A16;background:#F7FBF2 !important}
+#admPop .fedit .fe:focus{outline:2px solid #1D5634;background:#FFFDE7 !important}
+table.xl tr.fnewr td.sa,table.xl tr.fnewr td.sb{white-space:normal;word-break:break-word}   /* แถวที่เพิ่มเอง: หน้าตาเหมือนแถวชั่วโมง · ชื่อยาวขึ้นบรรทัดใหม่ ไม่ถูกตัด */
+
+html{color-scheme:light}
+#qcRetBar .qcbar+.qcbar{margin-top:8px}
+/* ปุ่มไอคอน ดู/แก้ไข/ลบ ฟอร์ม */
+.fic{display:inline-grid;place-items:center;width:34px;height:34px;padding:0;border:1px solid var(--line);border-radius:9px;background:#fff;color:#1D5634;cursor:pointer;transition:background .15s,border-color .15s}
+.fic svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.fic:hover{background:#EAF3E4;border-color:#A9C99A}.fic.del{color:#B42318;border-color:#F2C6C1}.fic.del:hover{background:#FDEEEC;border-color:#E9A79F}.fic:focus-visible{outline:2px solid #1D5634;outline-offset:2px}
+/* ฟอร์มที่เพิ่มเอง: แก้ตารางในกระดาษ */
+.admf [hidden]{display:none}.admf .two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.admf select{width:100%}
+#admPop .gmeta{display:flex;gap:10px;flex-wrap:wrap}#admPop .gmeta label{flex:1 1 130px;margin:0;font-size:13px;color:#5B6656}#admPop .gmeta label.w{flex:3 1 260px}#admPop .gmeta label.s{flex:0 1 80px}#admPop .gmeta input{display:block;width:100%;box-sizing:border-box;height:36px;margin-top:3px;padding:0 10px;border:1px solid var(--line);border-radius:8px;font:inherit;font-size:14.5px;color:#1B2A22;background:#fff}
+#admPop .ged .afdoc{max-height:50vh}#admPop .gpg{background:#fff;padding:18px 20px 22px;width:max-content;margin:0 auto;box-shadow:0 2px 12px rgba(0,0,0,.1);color:#000}
+table.gx{border-collapse:collapse;table-layout:fixed;font-family:"Angsana New","AngsanaUPC","Browallia New","Plex Thai",serif;font-size:14pt;line-height:1.1;color:#000;background:#fff}
+table.gx td{border:1px solid #000;padding:2px 4px;height:25px;text-align:center;vertical-align:middle;overflow-wrap:anywhere}
+table.gx.ghd{font-size:15pt}table.gx.ghd td{border:0;height:31px}table.gx.ghd td.l{text-align:left}table.gx.ghd td.r{text-align:right;padding-right:10px}table.gx.ghd td.sd{border:1px solid #000;border-bottom:0}table.gx.ghd td[data-grev]{font-size:12pt;font-weight:700}table.gx.ghd img{width:48px;height:57px;display:inline-block}
+#admPop .gbar [hidden]{display:none}#admPop .gpg.gm-mcol .gbd .ge,#admPop .gpg.gm-mrow .gbd .ge{cursor:grab}#admPop .gpg.gm-mcol.gdr .ge,#admPop .gpg.gm-mrow.gdr .ge{cursor:grabbing}#admPop .ged .gbd td.gmvs{background:#CFE2FA}
+#admPop .gm-mcol .gbd td.gin{box-shadow:inset 4px 0 0 #2F6FDE !important}#admPop .gm-mcol .gbd td.gina{box-shadow:inset -4px 0 0 #2F6FDE !important}#admPop .gm-mrow .gbd td.gin{box-shadow:inset 0 4px 0 #2F6FDE !important}#admPop .gm-mrow .gbd td.gina{box-shadow:inset 0 -4px 0 #2F6FDE !important}
+@media(max-width:1420px){#admPop .ged .aftool{gap:4px}#admPop .ged .aftool .btn{padding:0 6px;font-size:12.5px}#admPop .ged .aftool .afsep{margin:0}#admPop .ged .aftool .afclr{gap:3px}#admPop .ged .aftool .afsw{width:18px;height:18px}}
+#admPop .gcnt{margin-right:auto;align-self:center;font-size:14px}#admPop .gpg.gdr{user-select:none}#admPop .gpg.gdr .ge{cursor:cell}#admPop .ged .gpg.gdr .ge:hover{box-shadow:none}#admPop .gpg.gm{user-select:none}#admPop .gpg.gm .ge{cursor:cell}#admPop .gpg.gm-split .gbd .ge{cursor:default}#admPop .gpg.gm-split .gbd td.gjoin{background:#D6E8FB;cursor:pointer}#admPop .ged .gbd td.fcsel{background:#E3EEFC}
+#admPop .aftool .btn[aria-pressed="true"]{background:#E3EEFC;border-color:#2F6FDE;color:#1D4C8F}
+#admPop .ged .ge{cursor:text}#admPop .ged .ge:hover{box-shadow:inset 0 0 0 1px #6D9A16}#admPop .ged .ge:focus{outline:2px solid #1D5634;outline-offset:-2px}#admPop .ged .gx td.fcsel{outline:2px solid #2F6FDE;outline-offset:-2px}
+#admPop .aftool .btn:disabled{opacity:.4;cursor:default}
+/* หน้าจัดการฟอร์ม: ตัวหนังสือปกติ ไม่หนา · การ์ดกดกรองรายการ */
+.fmstats{grid-template-columns:repeat(4,minmax(0,1fr))}.fmtb .hst,.fmtb td{white-space:nowrap}.htb.fmtb td.hwrap{white-space:normal;min-width:190px}.htb.fmtb .fmc{text-align:center}.fmtb .fmc:last-child{width:150px;padding-left:20px;padding-right:20px}.fmtb .dact{justify-content:center;gap:8px}.fmtb .fic{width:36px;height:36px;border-radius:10px;color:var(--ink)}.fmtb .fic.del{color:#B42318;border-color:var(--line)}#fmPick{max-width:260px}
+@media(max-width:900px){.fmstats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.finfo{display:grid;grid-template-columns:max-content 1fr;gap:10px 22px;margin:0;font-size:15px}.finfo dt{color:var(--muted)}.finfo dd{margin:0}.finote{margin:16px 0 0;padding:10px 12px;border-radius:10px;background:#FFF6E5;color:#8A5300;font-size:13.5px}
+.entoff{padding:38px 24px;text-align:center}.entoff h3{margin:0 0 6px;font-size:19px;color:#9A4A12}.entoff p{margin:0;color:var(--muted);font-size:15px}
+/* สวิตช์เปิด/ปิดใช้งานฟอร์ม */
+.fsw{position:relative;width:44px;height:24px;padding:0;border:0;border-radius:99px;background:#C6CDC2;cursor:pointer;vertical-align:middle;transition:background .15s}
+.fsw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:transform .15s}
+.fsw[aria-checked="true"]{background:#2E8B4E}.fsw[aria-checked="true"] i{transform:translateX(20px)}.fsw:disabled{opacity:.5;cursor:not-allowed}.fsw:focus-visible{outline:2px solid #1D5634;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.fsw,.fsw i{transition:none}}
+
+/* แก้ไขฟอร์ม: ลบคอลัมน์/แถว */
+#admPop .aftool .afsep{width:1px;height:26px;background:var(--line);margin:0 4px}
+#admPop .afclr{display:inline-flex;align-items:center;gap:6px}#admPop .afclr b{font-weight:500;font-size:14px;margin-right:2px}
+#admPop .afsw{width:24px;height:24px;padding:0;border:2px solid #fff;border-radius:50%;background:var(--c);box-shadow:0 0 0 1px #B9C2B3;cursor:pointer;flex:none}
+#admPop .afsw:hover{box-shadow:0 0 0 2px #8FA085}#admPop .afsw.on{box-shadow:0 0 0 2px #1D5634}#admPop .afclr.off .afsw,#admPop .afclr.off .afclx{opacity:.45}
+#admPop .afcus{position:relative;overflow:hidden;margin:0;background:conic-gradient(#E33,#EC3,#3B5,#3BC,#35D,#C3C,#E33)}#admPop .afcus input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+#admPop .afcus:focus-within{box-shadow:0 0 0 2px #1D5634}#admPop .afclx{border:0;background:none;color:#1D5634;font:inherit;font-size:13.5px;text-decoration:underline;cursor:pointer;padding:4px}
+/* แถบปุ่มขนาดเล็ก ให้อยู่บรรทัดเดียว */
+#admPop .aftool{gap:6px}#admPop .aftool .btn{font-size:13px;padding:0 9px;height:32px;min-height:0;border-radius:8px;white-space:nowrap;flex:none}
+#admPop .aftool .afsep{height:20px;margin:0 2px}#admPop .aftool .afclr{gap:5px;flex:none;white-space:nowrap}#admPop .aftool .afclr b{font-size:13px}#admPop .aftool .afsw{width:20px;height:20px}#admPop .aftool .afclx{font-size:13px;padding:2px}
+#admPop .fedit .fe.fcsel{outline:2px solid #2F6FDE}
+#admPop .aftool .afdel{color:#B42318;border-color:#F3B8B0}
+#admPop .afchip.gone{background:#FDEEEC;color:#9C2A1E}#admPop .afchip.gone button{color:#1D5634}
+#admPop .afadded{max-height:72px;overflow:auto;flex:none;padding:3px 0}#admPop .afdbar,#admPop .aftool{flex:none}
+#admPop .afback{border:1px solid #BFD8B4;background:#fff;color:#1D5634;border-radius:99px;padding:4px 12px;font:inherit;font-weight:600;cursor:pointer}
+#admPop .afdbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px 8px 14px;border:1px solid #F3B8B0;background:#FFF5F3;border-radius:12px}
+#admPop .afdt{flex:1 1 320px;display:flex;flex-direction:column;gap:1px}#admPop .afdt b{color:#9C2A1E}#admPop .afdt span{font-size:13px;color:#6B756A}
+#admPop .afgo{background:#B42318;border-color:#B42318;color:#fff}#admPop .afgo:disabled{opacity:.4;cursor:default}
+#admPop [data-adfsave]:disabled{opacity:.4;cursor:default}
+#admPop .fdelm{user-select:none}
+#admPop .fdelm tbody td,#admPop .fdelm tr[data-mm] td,#admPop .fdelm [data-cis]{cursor:pointer}
+#admPop .fdelm tr.fpr td{background:#FFF5F3 !important;height:34px;text-align:center !important}
+#admPop .fdelm .fpk{width:20px;height:20px;margin:0 4px;vertical-align:middle;accent-color:#B42318;pointer-events:none}
+#admPop .fdelm tbody tr[data-rk]:hover td,#admPop .fdelm tr[data-mm][data-rk]:hover td,#admPop .fdelm [data-cis]:hover{background:#FFF0ED !important}
+#admPop .fdelm tr.fdx td,#admPop .fdelm td.fdx,#admPop .fdelm th.fdx{background:#FBD5CF !important}
+/* แก้ไขฟอร์ม: ย้ายคอลัมน์/แถว */
+#admPop .afmbar{border-color:#B9D3F0;background:#F2F8FE}#admPop .afmbar .afdt b{color:#1D4C8F}#admPop .afmbar .btn:disabled{opacity:.4;cursor:default}
+#admPop .afchip.mvd{background:#E6F0FB;color:#1D4C8F}#admPop .afchip.mvd button{color:#1D5634}
+#admPop .fmovem tbody td,#admPop .fmovem tr[data-mm] td,#admPop .fmovem [data-cis]{cursor:grab}
+#admPop .fmovem.fdragging td,#admPop .fmovem.fdragging th{cursor:grabbing}
+#admPop .fmovem .fgr{color:#2F6FD0;font-size:17px;line-height:1;margin:0 3px;font-family:sans-serif}
+#admPop .fmovem tr.fpr td{background:#F2F8FE !important}
+#admPop .fmovem tbody tr[data-rk]:hover td,#admPop .fmovem tr[data-mm][data-rk]:hover td,#admPop .fmovem [data-cis]:hover{background:#EDF5FD !important}
+#admPop .fmovem tr.fmx td,#admPop .fmovem td.fmx,#admPop .fmovem th.fmx{background:#CFE3F8 !important}
+#admPop .fmovem tr.fib td{box-shadow:inset 0 4px 0 #2F6FD0 !important}#admPop .fmovem tr.fia td{box-shadow:inset 0 -4px 0 #2F6FD0 !important}
+#admPop .fmovem td.fib,#admPop .fmovem th.fib{box-shadow:inset 4px 0 0 #2F6FD0 !important}#admPop .fmovem td.fia,#admPop .fmovem th.fia{box-shadow:inset -4px 0 0 #2F6FD0 !important}
+/* ฟอร์มที่แก้แล้ว: ซ่อนคอลัมน์ลายเซ็นตามตัวคอลัมน์ (head.js ซ่อนตามลำดับที่ 44–45) */
+.page table.xl.fl.fl col{visibility:visible}.page table.xl.fl.fl col.cx{visibility:collapse}

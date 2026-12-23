@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="240 0 815 905" role="img" aria-label="โลโก้ บริษัท เจ้าคุณเกษตรพืชผล จำกัด">
+  <!-- โลโก้บริษัท วาดใหม่เป็นเวกเตอร์จากภาพที่บริษัทให้มา: ตัว C + ก้าน + ใบ 2 ใบ -->
+  <defs>
+    <mask id="c-opening">
+      <rect x="0" y="0" width="1300" height="1000" fill="white"/>
+      <polygon points="818,313 1110,118 1110,652 815,448 700,380" fill="black"/>
+    </mask>
+  </defs>
+  <g fill="#0B6614">
+    <path mask="url(#c-opening)" fill-rule="evenodd" d="M640,10 a365,365 0 1,0 0.1,0 Z M641,197 a180,180 0 1,1 -0.1,0 Z"/>
+    <rect x="636" y="735" width="12" height="150"/>
+    <path d="M265,637 C395,650 560,720 633,885 C540,888 360,840 265,637 Z"/>
+    <path d="M1030,635 C900,648 735,720 651,885 C745,888 925,840 1030,635 Z"/>
+  </g>
+</svg>

@@ -1,0 +1,151 @@
+/* ===== ออฟฟิศ: ตรวจและติดตามเอกสาร / คลังเอกสาร (แบบเดียวกับตัวอย่างโรงแป้ง) ===== */
+.nav .adgrp{font-size:12px;opacity:.6;margin:16px 14px 6px}
+.nav .adgrp:first-child{margin-top:4px}
+.nav a span.adbdg{display:inline-block;margin-left:auto;background:#B42318;color:#fff;border-radius:999px;font-size:12px;font-weight:700;padding:2px 8px;min-width:24px;text-align:center}
+.side:not(:hover):not(:has(:focus-visible)) .nav a span.adbdg{position:absolute;top:3px;right:4px;margin:0;font-size:10.5px;padding:0 5px;min-width:18px}
+/* 23/12 หัวหน้างาน/หัวหน้าแผนก: เลขแจ้งเตือนตอนย่อไม่ทับไอคอน · จอเล็กกางเมนูทับเนื้อหา ไม่ดันให้แคบ */
+html.hv-head .side:not(:hover):not(:has(:focus-visible)) .nav a .hv-badge{position:absolute;top:3px;right:2px;margin:0;font-size:10.5px;line-height:16px;height:16px;padding:0 4px;min-width:16px}
+@media (max-width:900px){html.hv-head .app:has(.side:hover),html.hv-head .app:has(.side :focus-visible){grid-template-columns:76px 1fr}html.hv-head .side:hover,html.hv-head .side:has(:focus-visible){width:260px;z-index:60;box-shadow:0 0 24px rgba(0,0,0,.25)}}
+@media (max-width:1050px){html.hv-head .side .nav a .hv-badge{display:inline-block !important}html.hv-head .side .me .av{display:grid !important}}
+.adtk{background:#fff;border-radius:24px;padding:36px 40px 40px}
+.adtk .eb{font-size:15px;color:var(--muted)}
+.adtk h2{font-size:30px;font-weight:700;margin:0 0 26px;color:var(--ink,#1B2A22)}
+.adtk .adst{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:22px}
+@media(max-width:900px){.adtk .adst{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.adtk .bx{border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.adtk .bh{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px}
+.adtk .bh b{font-size:18px}.adtk .bh .n{font-size:13.5px;font-weight:600;background:var(--sunken);border-radius:99px;padding:3px 12px}
+.adtk .bh .nt{margin-left:auto;font-size:13.5px;color:var(--muted);display:flex;gap:6px;align-items:center}
+.adtk .fl{background:#F6F7F3;border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);padding:16px 20px 18px;display:grid;grid-template-columns:minmax(200px,1fr) 220px auto;gap:14px 16px;align-items:end}
+.adtk .fl.arch{grid-template-columns:minmax(200px,1fr) 220px auto auto}
+.adtk .fl label,.adtk .fl .fg{display:flex;flex-direction:column;gap:8px;font-size:14.5px;font-weight:600;min-width:0}
+.adtk .fl input,.adtk .fl select{height:48px;border:1px solid var(--strong,#A9B4A3);border-radius:10px;padding:0 14px;font:inherit;font-size:15px;background:#fff;width:100%;font-weight:400}
+.adtk .sg{display:flex;background:#ECEFE7;border:1px solid var(--line);border-radius:10px;padding:3px;gap:2px;height:48px}
+.adtk .sg button{border:0;background:transparent;font:inherit;font-size:14.5px;font-weight:600;color:#5B6656;padding:0 14px;border-radius:8px;cursor:pointer;white-space:nowrap}
+.adtk .sg button.on{background:#fff;color:var(--ink,#1B2A22);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.adtk .fl .rg{display:flex;align-items:center;gap:8px;font-weight:400}
+.adtk .fl .rg .sg{margin-right:6px}
+.adtk .fl label.dfx{position:relative;display:block;width:158px;font-weight:400}
+.adtk .fl .dfx span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;color:var(--ink,#1B2A22);letter-spacing:.3px}
+.adtk .fl .dfx span.ph{color:#8A9386}
+.adtk .fl .dfx .ci{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#5B6656}
+.adtk .fl .dfx input{width:100%;color:transparent;cursor:pointer;padding:0 12px}
+.adtk .fl .dfx input::-webkit-datetime-edit{opacity:0}
+.adtk .fl .dfx input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;opacity:0;cursor:pointer}
+.adtk .fl .dfx input:focus-visible{outline:2px solid var(--leaf,#6D9A16);outline-offset:1px}
+.adtk .fl .rg .to{color:var(--muted);font-size:14px}
+.adtk .fl .rg select.pk{width:236px}
+.adtk .fl .rg .rl{width:48px;height:48px;padding:0;justify-content:center;border-radius:10px;border-color:var(--strong,#A9B4A3)}
+.adtk .bx{container-type:inline-size}   /* จัดแถวตามความกว้างกล่องจริง (sidebar ย่อ/ขยายก็ไม่เพี้ยน) */
+@container (max-width:1480px){.adtk .fl.arch{grid-template-columns:minmax(0,1fr) 220px auto}.adtk .fl.arch .dt{grid-column:1/-1}}
+@container (max-width:1280px){.adtk .fl{grid-template-columns:minmax(0,1fr) 220px}.adtk .fl .dt{grid-column:1/-1}}
+@container (max-width:640px){.adtk .fl,.adtk .fl.arch{grid-template-columns:minmax(0,1fr)}.adtk .fl .rg{flex-wrap:wrap}}
+.adtk table{width:100%;border-collapse:collapse;font-size:15px}
+.adtk th{text-align:left;font-weight:600;font-size:14px;color:#4B5547;background:#E7EDE3;padding:15px 18px;white-space:nowrap}
+.adtk td{padding:18px 18px;border-top:1px solid var(--line-soft);vertical-align:middle;white-space:nowrap;font-family:"IBM Plex Sans Thai Looped","Plex Thai",sans-serif;font-size:15px;color:#262B27}   /* ฟอนต์/ขนาดเดียวกับตารางโรงแป้ง (IBM Plex Sans Thai Looped) */
+.adtk .tw{overflow-x:auto}
+.adtk tbody tr{cursor:pointer}.adtk tbody tr:hover td{background:#FAFBF8}
+.adtk .cd{display:block;font-family:"IBM Plex Mono","Plex Mono",monospace;font-weight:600;font-size:15.5px;color:#1D5634;letter-spacing:.2px}
+.adtk .nm{display:block;color:#3F4A3B;margin-top:6px;font-size:15px}
+.adtk .st{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;padding:6px 13px;border-radius:99px;white-space:nowrap;background:#EEE9FB;color:#5B3FB0}
+.adtk .st.ok{background:#E4F4E7;color:#1F6B33}.adtk .st.ret{background:#FDECEA;color:#B42318}.adtk .st.rec{background:var(--sunken);color:var(--muted)}
+.adtk .bad{color:#B42318;font-weight:600}
+.adtk .op{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 14px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-weight:600;cursor:pointer}
+.adtk td .op{height:54px;padding:0 16px;font-family:"Plex Thai",sans-serif;font-size:15px;font-weight:700;color:var(--green,#145629)}
+.adtk .op:hover{background:var(--sunken)}
+.adtk .ft{display:flex;align-items:center;gap:8px;padding:14px 20px;border-top:1px solid var(--line-soft)}
+.adtk .ft .grow{flex:1}
+@media(max-width:900px){.adtk{padding:22px 16px}}
+
+/* ===== ออฟฟิศ: คลังเอกสาร แบบโฟลเดอร์ (เหมือน File Explorer) ===== */
+.ar .emp{padding:56px 20px;text-align:center;color:var(--muted)}
+.ar .emp b{display:block;font-size:16px;color:#4B5547;margin-bottom:4px}
+
+/* คลังเอกสาร: การ์ดแบบตัวอย่างโรงแป้ง */
+
+/* คลังเอกสาร: การ์ดหมวดแบบกาง/หุบ (ตัวอย่างโรงแป้ง) */
+
+/* คลังเอกสาร: แถบเลือกช่วงเวลาในหน้าแบบฟอร์ม */
+
+/* คลังเอกสาร: ตารางใบรายวันแบบโล่ง เป็นแนว */
+.ar td.sa{color:#3F4A3B}.ar td.sa .mu{color:#9AA39A}
+
+/* คลังเอกสาร: 2 ส่วน · สลับ เอกสารตามแบบฟอร์ม / ดูเอกสารเต็มหน้า-พิมพ์ */
+.ar .arpt{display:flex;align-items:flex-end;gap:14px 16px;flex-wrap:wrap;padding:16px 20px;background:#F6F7F3;border-bottom:1px solid var(--line-soft)}
+.ar .arpt label{display:flex;flex-direction:column;gap:8px;font-size:14.5px;font-weight:600}
+.ar .arpt select.pdd{min-width:290px}
+.ar .arpt select{height:46px;border:1px solid var(--strong,#A9B4A3);border-radius:10px;padding:0 12px;font:inherit;font-size:15px;font-weight:400;background:#fff}
+.ar .arpt .fsel select{width:390px;max-width:100%}
+.ar .arpt .dw{display:flex;align-items:center;gap:6px}.ar .arpt .dsel select{width:300px}
+.ar .arpt .act{margin-left:auto;display:flex;gap:10px;flex-wrap:wrap}
+.ar .arpt .ab{display:inline-flex;align-items:center;gap:8px;height:46px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:15px;font-weight:600;cursor:pointer;color:#1B2A22;white-space:nowrap}
+.ar .arpt .ab:hover{background:var(--sunken)}
+.ar .arpt .ab.pr{background:var(--forest,#082F24);border-color:var(--forest,#082F24);color:#fff}.ar .arpt .ab.pr:hover{filter:brightness(1.15)}
+.ar .arpi{display:flex;align-items:center;gap:8px 22px;flex-wrap:wrap;padding:12px 20px;font-size:14.5px;color:#4B5547;border-bottom:1px solid var(--line-soft)}
+.ar .arpi .sp{flex:1}.ar .arpi .mu{color:#7F8B7B}
+.ar .arbox{background:#E4E8E0;padding:24px;overflow:auto}
+.ar .arpg{background:#fff;padding:22px 24px 30px;box-shadow:0 2px 14px rgba(0,0,0,.12);width:max-content;margin:0 auto;color:#000}
+.ar .arpg table.xl{width:var(--xlw) !important;min-width:0 !important;max-width:none !important}
+.ar .arpg table.xl td.sa,.ar .arpg table.xl td.sb,.ar .arpg table.xl th{position:static !important}
+.ar .arsum{margin-top:10px;border:1px solid #000;padding:8px 12px;font-size:15px}
+.ar .arsig{display:grid;grid-template-columns:repeat(3,1fr);gap:60px;margin-top:50px;font-size:15px;text-align:center}
+.ar .arsig div{border-top:1px solid #000;padding-top:6px}
+#arFull{position:fixed;inset:0;z-index:300;background:#E4E8E0;overflow:auto}
+#arFull .arfx{background:transparent;border-radius:0;padding:0;min-height:100%}
+#arFull .arpt{position:sticky;top:0;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.06)}
+#arFull .arbox{padding:28px;background:transparent}
+/* ช่องลงนามหัวหน้าแผนก ชิดขวาตำแหน่งเดิม */
+.ar .arsig .hd{grid-column:3}
+#print .sign div:empty{border:0}
+#arFull .ab.cl{background:#fff;border-color:var(--strong,#A9B4A3)}
+body.arfull-on{overflow:hidden}
+
+/* คลังเอกสาร ส่วนพิมพ์: เลือกช่วงเวลา + หลายใบ */
+.ar .arpt .psel{display:flex;flex-direction:column;gap:8px}.ar .arpt .psel .lb{font-size:14.5px;font-weight:600}
+.ar .arpt .pw{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ar .arpt .sg{height:46px}.ar .arpt .sg button{padding:0 16px}
+.ar .arpt .sg button.half{background:rgba(255,255,255,.55);color:#1B2A22}
+.ar .arpt .pl{min-width:250px;height:46px;display:inline-flex;align-items:center;justify-content:center;padding:0 16px;border:1px solid var(--strong,#A9B4A3);border-radius:10px;background:#fff;font-size:15px;font-weight:600;color:#1B2A22;white-space:nowrap}
+.ar .arpt .rg{display:flex;align-items:center;gap:8px}
+.ar .arpt label.dfx{position:relative;display:block;width:158px;font-weight:400}
+.ar .arpt .dfx input{height:46px;width:100%;border:1px solid var(--strong,#A9B4A3);border-radius:10px;background:#fff;color:transparent;cursor:pointer;padding:0 12px;font:inherit}
+.ar .arpt .dfx input::-webkit-datetime-edit{opacity:0}
+.ar .arpt .dfx input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:auto;height:auto;margin:0;opacity:0;cursor:pointer}
+.ar .arpt .dfx span{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:15px;pointer-events:none;color:#1B2A22}
+.ar .arpt .dfx span.ph{color:#8A9386}.ar .arpt .dfx .ci{position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:#5B6656}
+.ar .arpt .to{color:var(--muted);font-size:14px}
+.ar .arpi .act{display:flex;gap:10px;flex-wrap:wrap}
+.ar .arpi .ab{display:inline-flex;align-items:center;gap:8px;height:42px;padding:0 16px;border:1px solid var(--line);border-radius:10px;background:#fff;font:inherit;font-size:14.5px;font-weight:600;cursor:pointer;color:#1B2A22;white-space:nowrap}
+.ar .arpi .ab:hover{background:var(--sunken)}.ar .arpi .ab:disabled{opacity:.45;cursor:default}
+.ar .arpi .ab.pr{background:var(--forest,#082F24);border-color:var(--forest,#082F24);color:#fff}
+.ar .arpi .ab.cl{border-color:var(--strong,#A9B4A3)}
+.ar .arpp{margin:0 auto 26px}.ar .arpp:last-child{margin-bottom:0}
+.ar .arph{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-bottom:10px;font-size:14.5px;color:#3F4A3B}
+.ar .arph b{font-size:16px;color:#1B2A22}.ar .arph .mu{color:#6B756A}.ar .arph .sp{flex:1}
+.ar .arph .grp{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;background:#fff}
+.ar .arph .grp button{border:0;height:34px;padding:0 12px;background:transparent;font:inherit;font-size:13.5px;font-weight:600;cursor:pointer}
+.ar .arph .grp button+button{border-left:1px solid var(--line)}.ar .arph .grp button:hover{background:var(--sunken)}
+#arFull .arstk{position:sticky;top:0;z-index:2;box-shadow:0 2px 8px rgba(0,0,0,.08)}
+#arFull .arstk .arpt{position:static;box-shadow:none}#arFull .arstk .arpi{background:#fff}
+@media print{#print .pbrk{break-after:page}}
+
+/* เอกสารสำหรับดูเต็มหน้า / พิมพ์ / PDF: พื้นขาวทั้งหมด ตัวหนังสือดำ · คงไว้เฉพาะตัวหนังสือสีแดง (ค่าไม่ผ่านเกณฑ์ และป้ายสีแดงของฟอร์ม) */
+.wdoc.wdoc table.xl tr th,.wdoc.wdoc table.xl tr td,#print table.xl th,#print table.xl td{background:#fff !important;background-image:none !important;color:#000 !important;box-shadow:none !important}
+.wdoc.wdoc table.xl tr td.bad,.wdoc.wdoc table.xl tr td.bad *,.wdoc.wdoc table.xl .xr,.wdoc.wdoc table.xl tr td.ai,#print table.xl td.bad,#print table.xl td.bad *,#print table.xl .xr,#print table.xl td.ai{color:#E00000 !important}
+.wdoc table.xl td.bad,#print table.xl td.bad{font-weight:700}
+.wdoc.wdoc table.xl .xg,#print table.xl .xg{color:#000 !important}   /* ตัวหนังสือสีเขียวบนหัวตาราง → ดำ */
+
+/* ส่วนพิมพ์: โหมด "วัน" กดที่ช่องวันที่เพื่อเลือกวันเอง */
+
+/* คลังเอกสาร: การ์ด WIP ที่ยังไม่มีเอกสาร */
+
+/* ตารางใบรายวันในคลังเอกสาร: ตัวหนังสือขนาดเดียวกันทั้งแถว ไม่หนา */
+
+/* คลังเอกสาร: ปุ่ม ดู / บันทึกเป็น แบบมีไอคอน */
+
+/* ป๊อปอัพส่งต่อหัวหน้าแผนก */
+#qcPop .adfw{display:flex;align-items:center;gap:14px;padding:16px;border:1px solid #D9E8CF;background:#F4F9F0;border-radius:14px}
+#qcPop .adfw .ic{width:50px;height:50px;border-radius:12px;background:#DCEBD1;color:#1D5634;display:grid;place-items:center;flex:none}
+#qcPop .adfw b{display:block;font-size:16px;color:#1B2A22}#qcPop .adfw small{display:block;margin-top:3px;font-size:13.5px;color:#5B6656}
+#qcPop .adfwn{margin-top:12px;padding:10px 12px;border-radius:10px;background:#FFF6E5;color:#8A5300;font-size:13.5px;line-height:1.5}
+

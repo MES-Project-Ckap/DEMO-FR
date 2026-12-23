@@ -1,0 +1,66 @@
+/* แถบเมนูซ้าย: ย่อเป็นไอคอนเอง ชี้เมาส์แล้วขยายทับเนื้อหา เอาเมาส์ออกแล้วย่อกลับ */
+html .app,html.hv-head .app,html.hv-head.hv-mini .app{grid-template-columns:76px 1fr}
+.side{width:auto;min-width:0;overflow:hidden}
+html .app{transition:grid-template-columns .2s ease .25s}
+html .app:has(.side:hover),html .app:has(.side :focus-visible){grid-template-columns:260px 1fr;transition-delay:.12s}
+.side .brand,.side .nav a,.side .me{white-space:nowrap}
+.side .brand{padding:18px 16px}
+.side .nav{padding:14px 12px}
+.side .nav a{padding:12px 14px}
+.side .me{margin:12px 10px;width:calc(100% - 20px)}
+.side:not(:hover):not(:has(:focus-visible)) .brand>div:not(.logo),
+.side:not(:hover):not(:has(:focus-visible)) .nav .grp,
+.side:not(:hover):not(:has(:focus-visible)) .nav a>span:not(.hv-badge),
+.side:not(:hover):not(:has(:focus-visible)) .me>:not(.av){display:none !important}
+.side:not(:hover):not(:has(:focus-visible)) .nav a .hv-badge,.side:not(:hover):not(:has(:focus-visible)) .nav a .qcnb{position:absolute;top:3px;right:2px;margin:0;min-width:16px;height:16px;padding:0 4px;font-size:10.5px}
+.side .nav a{position:relative}
+.side:not(:hover):not(:has(:focus-visible)) .me{justify-content:center;padding:12px 0}
+.hv-stog{display:none !important}
+.side:hover .nav a{justify-content:flex-start}
+@media (max-width:1050px){.side:hover .brand div,.side:hover .nav .grp,.side:hover .nav a span,.side:hover .me div{display:revert}}
+.qedt td.d{white-space:nowrap;color:#7A7364}.qedt th.t{text-align:right}
+#qcPop.dock .qedt td.d{display:none}
+/* ตารางประวัติการแก้ไข: จัดกึ่งกลาง */
+.qedt td{vertical-align:middle}
+.qedt th:nth-child(1),.qedt th:nth-child(2),.qedt th:nth-child(6),.qedt th:nth-child(7),
+.qedt td:nth-child(1),.qedt td:nth-child(2),.qedt td:nth-child(6),.qedt td:nth-child(7){text-align:center}
+.qedt td:nth-child(3){white-space:nowrap}
+.qcv .qcall{all:unset;box-sizing:border-box;margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:10px;background:#fff;border:1px solid #F0C9A0;color:#9A4A12;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.qcv .qcall:hover{background:#FFF8F1}.qcv .qcall.on{box-shadow:0 0 0 2px #EE9A55}
+.qcv.ok .qcall{border-color:#BFE0B0;color:#2E6B1D}
+#qcPop.dock .qcv{flex-wrap:wrap}#qcPop.dock .qcv>div{flex:1 1 calc(100% - 60px);min-width:0}#qcPop.dock .qcv .qcall{margin-left:48px}
+.ocx .och{display:flex;align-items:baseline;gap:10px;margin-bottom:10px;cursor:pointer;list-style:none;user-select:none;min-height:32px}.ocx .och::-webkit-details-marker{display:none}
+.ocx:not([open]) .och{margin-bottom:0}.ocx .och:focus-visible{outline:2px solid var(--focus,#2E6B1D);outline-offset:4px;border-radius:8px}
+.ocx .ocx-tg{flex:none;align-self:center;width:9px;height:9px;margin:0 4px 0 6px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg) translateY(-2px);transition:transform .15s}
+.ocx:not([open]) .ocx-tg{transform:rotate(-45deg)}
+@media (prefers-reduced-motion:reduce){.ocx .ocx-tg{transition:none}}.ocx .och b{font-size:15px}.ocx .och span{font-size:12.5px;color:var(--muted)}
+.ocx .och em{margin-left:auto;font-style:normal;font-size:12.5px;font-weight:600;padding:3px 10px;border-radius:99px}.ocx .och em.bad{background:#FDE6E9;color:#B42335}.ocx .och em.ok{background:#E4F5DA;color:#2E6B1D}
+.oct{width:100%;border-collapse:collapse;font-size:13.5px}
+.oct th{text-align:left;font-weight:600;font-size:12px;color:var(--muted);padding:8px 10px;background:#F6F7F4;border-bottom:1px solid var(--line-soft);white-space:nowrap}
+.oct td{padding:9px 10px;border-bottom:1px solid var(--line-soft);vertical-align:middle}
+.oct td.c{white-space:nowrap}.oct tr:last-child td{border-bottom:0}.oct .c{text-align:center}.oct .mu{color:var(--muted)}
+.oct tr.over td{background:#FFF6F7}
+.ocs{display:inline-block;font-size:12px;font-weight:600;padding:2px 10px;border-radius:99px;white-space:nowrap}
+.ocs.bad{background:#FDE6E9;color:#B42335}.ocs.warn{background:#FFF1DE;color:#9A4A12}.ocs.ok{background:#E4F5DA;color:#2E6B1D}
+/* สรุปความผิดปกติ: โทนสีระบบ */
+.ocx .och b{color:var(--forest)}
+.ocx .och em.bad{background:var(--danger-bg);color:var(--danger)}.ocx .och em.ok{background:var(--ok-bg);color:var(--ok)}
+.oct th{background:var(--head);color:var(--green);border-bottom:1px solid var(--line)}
+.oct td{border-bottom:1px solid var(--line-soft);color:var(--ink)}
+.oct .mu{color:var(--muted)}
+.oct tr.over td{background:#FBF4F2}
+.oct tbody tr:hover td{background:var(--tint)}
+.ocs.bad{background:var(--danger-bg);color:var(--danger)}.ocs.warn{background:var(--warn-bg);color:var(--warn)}.ocs.ok{background:var(--ok-bg);color:var(--ok)}
+table.xl tr.t2 td.xrev{text-align:right;font-size:12pt;padding-right:10px}
+table.xl th small{font-weight:400;font-size:11pt}table.xl th.enh{background:#FFFDE8}
+table.xl tr.nosave td{background:#F2F2F2}
+/* แถว Max/Min: ช่องที่ไม่มีเกณฑ์เป็นสีขาว (สีเทาใช้กับชั่วโมงที่ยังไม่ได้บันทึก) */
+table.xl td.gr,table.xl td.gr.sb{background:#fff}
+/* หัวตาราง + แถว Max/Min: พื้นขาวทั้งหมด (สีในตารางใช้บอกสถานะข้อมูลเท่านั้น) */
+table.xl td.yv,table.xl td.gv,table.xl td.ai,table.xl tr.t2 td.sd,table.xl th.enh{background:#fff}
+/* ชั่วโมงที่ยังไม่ได้บันทึก (ตอนกดดูในเอกสาร): เส้นบาง สีเทาอ่อน */
+table tr td.qfocus.qf-nos{outline:1px solid #CFCBC2 !important;outline-offset:-1px;box-shadow:inset 0 0 0 999px rgba(0,0,0,.025)}
+table tr td.qfocus.qf-nos.qfirst{animation:none}
+.qcbar.ret .qct small{color:#7A2E26;font-size:14px}.qcrn{font-weight:600}
+.qcto{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+
