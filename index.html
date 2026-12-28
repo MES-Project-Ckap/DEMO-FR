@@ -22,6 +22,7 @@
 <link rel="stylesheet" href="css/13-day-picker.css">
 <link rel="stylesheet" href="css/14-list-table.css">
 <link rel="stylesheet" href="css/15-report.css">
+<link rel="stylesheet" href="css/16-shift-cover.css">
 </head>
 <body>
 <div class="app">
@@ -127,11 +128,13 @@
     <h3>เข้าสู่ระบบ</h3><p class="sub">เลือกตำแหน่ง แล้วเลือกชื่อและใส่รหัสผ่าน</p>
     <span class="lbl">ตำแหน่ง</span><div class="roles" id="lRoles"></div>
     <label class="lbl" for="lUser">ชื่อผู้ใช้</label><select id="lUser"></select>
-    <label class="lbl" for="lPin">รหัสผ่าน</label><input id="lPin" type="password" inputmode="numeric" maxlength="8" placeholder="••••">
+    <label class="lbl" for="lPin">รหัสผ่าน</label><input id="lPin" type="password" maxlength="32" placeholder="••••">
     <div class="lerr" id="lErr"></div>
     <button class="lgo" type="submit">เข้าสู่ระบบ</button>
-    <div class="lhint">เดโม: ทุกบัญชีใช้รหัส <b class="mono">1234</b></div>
-  </form></div>
+    <div class="llinks"><button type="button" data-acqgo="new">สร้างบัญชีผู้ใช้ใหม่</button><button type="button" data-acqgo="pw">ลืมรหัสผ่าน</button></div>
+    <div class="lhint">เดโม: บัญชีตัวอย่างใช้รหัส <b class="mono">1234</b></div>
+  </form>
+  <form class="lcard hide" id="acctForm" autocomplete="off" novalidate></form></div>
 </div>
 
 <!-- ส่วนขยายของหัวหน้ากะ/หัวหน้าแผนก (ผู้ทวน) แยกไฟล์ให้ทำงานคู่ขนานได้ · ดู HANDOFF-หัวหน้ากะ.md -->
@@ -156,12 +159,14 @@
 <script src="js/core/settings.js"></script>
 <script src="js/operator/handover.js"></script>
 <script src="js/operator/handover-check.js"></script>
+<script src="js/operator/shift-cover.js"></script>
 <script src="js/operator/dashboard.js"></script>
 <script src="js/reports/summary.js"></script>
 <script src="js/reports/production-dashboard.js"></script>
 <script src="js/core/tour.js"></script>
 <script src="js/reports/overview.js"></script>
 <script src="js/core/login.js"></script>
+<script src="js/core/account.js"></script>
 <script src="js/core/navigation.js"></script>
 <script src="js/operator/entry-review.js"></script>
 <script src="js/core/clock-demo.js"></script>

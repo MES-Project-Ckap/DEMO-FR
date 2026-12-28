@@ -1,0 +1,60 @@
+/* ควบกะ + กะ 4-5 (js/operator/shift-cover.js) */
+#covPop{position:fixed;inset:0;z-index:210;background:rgba(8,47,36,.35);display:grid;place-items:center;padding:20px}
+#covPop .cvb{background:#fff;border-radius:18px;width:min(440px,100%);max-height:90vh;overflow:auto;padding:24px;box-shadow:0 20px 50px rgba(8,47,36,.25)}
+#covPop h3{margin:0;font-size:20px;line-height:1.45;color:var(--forest)}
+#covPop p{margin:6px 0 0;font-size:15px}
+#covPop .covw{margin-top:16px;display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:12px;background:var(--warn-bg);color:var(--warn);font-size:14.5px}
+#covPop label{display:block;margin-top:16px;font-size:14px;font-weight:600}#covPop .req{color:var(--danger)}
+#covPop textarea{display:block;width:100%;box-sizing:border-box;margin-top:6px;border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;font-weight:400;resize:vertical}
+#covPop textarea:focus{outline:2px solid var(--focus);border-color:transparent}
+#covPop .cvf{display:flex;gap:10px;margin-top:22px}#covPop .cvf .btn{flex:1;justify-content:center;text-align:center}
+#covPop .btn:disabled,.two45 .btn:disabled{opacity:.45;cursor:not-allowed}
+.f19 .hact .covnx{height:42px;padding:0 20px;border-radius:999px;font-weight:700;white-space:nowrap}
+@media(max-width:700px){.f19 .hact:has(.covnx){flex-wrap:wrap}.f19 .hact:has(.covnx) .hst{flex-basis:100%}}
+/* การ์ดในหน้า: หน้าตาเดียวกับหน้าต่างควบกะ */
+.cvg{max-width:440px;margin:24px auto;padding:24px}
+.cvg dl{margin:0 0 10px}.cvg dl div{display:flex;gap:10px;font-size:14px}.cvg dt{color:var(--muted)}.cvg dd{margin:0;font-weight:600}
+.cvg h3{margin:0;font-size:20px;line-height:1.45;color:var(--forest)}
+.cvg .cvf{display:flex;gap:10px;margin-top:22px}.cvg .cvf .btn{flex:1;justify-content:center;text-align:center}
+/* แถบหัวหน้างาน */
+/* ใช้กะ 4-5 */
+.two45{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:14px 18px;margin-bottom:14px}
+.two45 fieldset{border:0;margin:0;padding:0;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+.two45 legend{float:left;padding:0;font-weight:600}
+.two45 label{display:flex;align-items:center;gap:6px;cursor:pointer;min-height:36px}.two45 input{width:18px;height:18px;margin:0;accent-color:var(--forest)}
+.two45 b{display:block}.two45 small{color:var(--muted);font-size:13px}.two45 .btn{margin-left:auto}
+/* ประวัติกะ */
+.hpt .hp45{display:block;color:var(--muted);font-size:12px;padding:6px 10px 0}
+.hpt .hp45{text-align:left;padding:8px 18px 0}
+@media(max-width:700px){.f19 .hact .covnx{width:100%;justify-content:center;text-align:center}}
+/* สถานะควบกะเป็นข้อความในฟอร์มส่งกะ */
+.cvst{margin-left:8px;color:#1F7A3D;font-weight:600}
+.cvpv{margin:10px 0 0;font-size:14px;color:var(--danger)}
+/* เอกสาร: ช่องประจำกะที่กว้างพอให้เห็นคำว่า (ควบกะ) ครบ */
+@media not screen,(min-width:761px){html:root .f19p .pl1.cv{grid-template-columns:auto 1fr auto auto auto auto auto minmax(46px,.6fr) auto minmax(0,1.5fr)}}
+@media screen and (max-width:760px){html:root #v-hand .f19p .pl1.cv b{white-space:normal}}
+/* หน้าต่างควบกะเปิดอยู่: ซ่อนการ์ดข้างหลังที่บอกเรื่องเดียวกัน ไม่ให้ซ้อนกัน (กดปิดแล้วการ์ดขึ้น) */
+body:has(#covPop) .cvg{visibility:hidden}
+/* เวลาของกะในหัวข้อ: ไม่ตัดกลางเวลา */
+.cvtm{white-space:nowrap}
+/* หน้ารอ หลังกดปิดหน้าต่างควบกะ */
+.cvg:has(.cvwt){max-width:none;padding:48px 24px;text-align:center}
+.cvwt{display:flex;flex-direction:column;align-items:center;gap:6px}
+.cvwt svg{width:40px;height:40px;margin-bottom:8px;fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.cvwt p{margin:0;font-size:15px;color:var(--ink)}.cvwt small{font-size:14px;color:var(--muted)}
+.cvwt .btn{margin-top:6px}
+/* กะถัดไปมีคนควบแล้ว: ข้อความแทนปุ่มควบกะต่อ */
+.cvby{align-self:center;font-size:14px;font-weight:600;color:#1F7A3D}
+.cvwt.ok svg{stroke:#1F7A3D}
+#handBar .cvg:has(.cvwt){margin:0 0 16px;padding:22px 24px}   /* การ์ดส่งกะสำเร็จ เหนือใบส่งกะ */
+.cvwt .btn.big{margin-top:14px;min-width:160px;justify-content:center}
+.f19 .hact .covnx:disabled{opacity:.45;cursor:not-allowed}
+/* หน้าบันทึก ดูอย่างเดียว: ฟอร์มครบทุกช่อง ไม่มีการ์ดบอกกะ (27/12) */
+.entro{margin:0 0 16px}.entro .hhro{margin-bottom:20px}.entro>.btn{white-space:normal;max-width:100%}
+.formcard.fro .etabbody :disabled{cursor:not-allowed;opacity:1;color:var(--muted);-webkit-text-fill-color:currentColor}.formcard.fro .etabbody .in{background:#F3F4F1}
+/* แถบเตือนตามให้ส่งกะ: ข้อความ + ปุ่มชิดขวา · ประวัติการตามใต้ใบ (27/12) */
+.hcah{width:100%;max-width:900px;margin:16px auto 0;text-align:left}
+.btn[data-hcask]:disabled,.btn.primary[data-hcask]:disabled{background:#E4E7E2;border-color:#D3D8D0;color:#7A847C;cursor:not-allowed}   /* ตามแล้ว รอครบ 2 ชม. */
+.hcsent{padding:24px;margin-bottom:16px}
+@media (min-width:1200px){.hcaskt table{table-layout:fixed}.hcaskt th:nth-child(1){width:140px}.hcaskt th:nth-child(2){width:100px}.hcaskt th:nth-child(3){width:190px}.hcaskt th:nth-child(4){width:120px}.hcaskt th:nth-child(5){width:200px}.hcaskt th:nth-child(6){width:300px}}   /* ตารางตามส่งกะ: ช่องกว้างเท่ากันทุกบทบาท */
+.two45 label:has(input:disabled){opacity:.5;cursor:not-allowed}.two45 input:disabled{cursor:not-allowed}   /* ไม่ใช่กะตอนนี้ = ดูได้อย่างเดียว */

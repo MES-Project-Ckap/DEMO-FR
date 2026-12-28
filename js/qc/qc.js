@@ -129,7 +129,7 @@
           : s._fb[k] || (s._by ? { by: s._by, role: roleByName(s._by), at: s._at } : null);
         qcLog(d, true).push({ h, k, f: c ? `${c.g} ${plainH(c.h)}` : k, from: String(was), to: String(to), by: me().name, uid: me().id, role: me().role, at,
           first, st: st[0], stc: st[1], cat: why ? why.cat : '', note: why ? why.note : '', why: !why && sb && sb.recall ? (sb.note || '') : '' }); }
-      if (!has(was) && has(to)) s._fb[k] = { by: me().name, role: me().role, at };   // คนที่บันทึกค่าช่องนี้ครั้งแรก
+      if (!has(was) && has(to)) s._fb[k] = { by: me().name, uid: me().id, r: myRole().id, role: me().role, at };   // คนที่บันทึกค่าช่องนี้ครั้งแรก
     });
     /* บันทึกย้อนหลัง: ช่องที่ยังว่าง แล้วมากรอกหลังหมดชั่วโมงนั้น → เก็บไว้ในประวัติ (หัวหน้าเติมช่องว่าง = อยู่ในประวัติการแก้ไขแล้ว) */
     const lt = lateKeys(d, h, map);
@@ -138,17 +138,7 @@
         vals: lt.map(k=>{ const c = COLS.find(x=>x.k===k); return { k, f: c ? `${c.g} ${plainH(c.h)}` : k, v: String(map[k]) }; }) }); }
     keys.forEach(k=>{ if (map[k]==='') delete s[k]; else s[k] = map[k]; });
     s._by = me().name; s._at = nowIso();
-    const r = docRow(d, h), sent = [];
-    if (hasData(r)){
-      const v4 = map.t104ds;
-      if (keys.includes('t104ds') && has(v4) && !isTxt(v4)){   // %DS T104 ของพนักงาน: ส่งเฉพาะตัวเลข ไม่ลบค่าของพนักงาน
-        r.ds104 = v4; r._qcDs104At = nowIso(); sent.push('%DS T104');
-      }
-      const p4 = map.t104ph;
-      if (keys.includes('t104ph') && has(p4) && !isTxt(p4)){   // pH T104 → ช่อง pHQC ของพนักงาน
-        r.phqc = p4; r._qcBy = me().name; r._qcAt = nowIso(); if (!r._qcReq) r._qcReq = r._qcAt; sent.push('pHQC');
-      }
-    }
+    const r = docRow(d, h), sent = hasData(r) ? [['t104ds','%DS T104'],['t104ph','pHQC']].filter(([k])=>keys.includes(k) && has(map[k]) && !isTxt(map[k])).map(x=>x[1]) : [];   // ค่าไปถึงฟอร์มพนักงานใน save() → qcSync (production.js)
     save(); updateQcBadge(); renderQcAlerts();
     toast(`บันทึกผล QC ชั่วโมง ${h} แล้ว${sent.length ? ' · ส่ง '+sent.join(', ')+' ไปฟอร์มพนักงาน' : ''}`);
   }
@@ -264,14 +254,8 @@
     toast(mode==='def' ? `${what}แล้ว · วันนี้และวันต่อไป` : `${what}แล้ว · วันที่ ${dmy(d)}`);
   }
 
-  /* ค่าที่ QC กรอกไว้ก่อนพนักงานบันทึก → ส่งไปฟอร์มพนักงานเมื่อชั่วโมงนั้นบันทึกแล้ว */
-  function syncLate(d){
-    let n = 0;
-    HOURS.forEach(h=>{ const r = docRow(d, h), s = sheetRow(d, h); if (!hasData(r)) return;
-      if (has(s.t104ds) && !isTxt(s.t104ds) && !r._qcDs104At){ r.ds104 = s.t104ds; r._qcDs104At = s._at; n++; }
-      if (has(s.t104ph) && !isTxt(s.t104ph) && !has(r.phqc)){ r.phqc = s.t104ph; r._qcBy = s._by; r._qcAt = s._at; n++; } });
-    if (n){ save(); updateQcBadge(); renderQcAlerts(); }
-  }
+  /* เปิดหน้า QC: ให้ค่าในเอกสารพนักงานตรงกับใบ QC (qcSync ใน production.js) */
+  function syncLate(){ if (qcSync()){ save(); updateQcBadge(); renderQcAlerts(); } }
 
   /* ---------- ฟอร์มกรอกทีละชั่วโมง (แบบฟอร์มพนักงาน) ---------- */
   const plain = h => String(h || '').replace(/<br>/g, ' ');
@@ -411,7 +395,7 @@
       const b = el.querySelector('[data-qhback]'); if (b) b.onclick = () => setView('qcreview');
       return; }
     if (!qcDate || !ds.includes(qcDate)) qcDate = ds[0];
-    const d = qcDate; syncLate(d); _date = d;
+    const d = qcDate; syncLate(); _date = d;
     if (!selH || !canEnter(d, selH)) selH = defHour(d);
     const h0 = selH;
 
@@ -508,7 +492,7 @@
     const p = src.cloneNode(true);
     p.querySelectorAll('tr').forEach(t=>t.classList.remove('qx-sel', 'qx-pick', 'qx-fut', 'qx-rowv')); p.querySelectorAll('.qfocus').forEach(t=>{ t.className = t.className.replace(/\s?q(focus|first|f-\w+)/g, ''); }); p.querySelectorAll('.tlhit').forEach(t=>t.classList.remove('tlhit', 'one', 'r'));
     p.querySelectorAll('[title],[data-qck],[data-qcsel]').forEach(x=>['title','data-qck','data-qcsel'].forEach(a=>x.removeAttribute(a)));
-    p.querySelectorAll('.qx-link,.qp-sb').forEach(x=>x.remove());
+    p.querySelectorAll('.qx-link').forEach(x=>x.remove());
     return p; }
   const expName = d => `QC_${DOC.code}_${d}`;
   /* 23/12: เปิดตัวอย่างในแอปก่อน แล้วพิมพ์หรือบันทึกเป็น PDF (js/paper/print.js) */
@@ -687,14 +671,13 @@
       .qp-fl{display:flex;align-items:flex-end;gap:8px;min-height:34px;min-width:0}.qp-fl>span{white-space:nowrap}.qp-fl>span b{text-decoration:underline;text-underline-offset:3px}
       .qp-fl>i{flex:1;min-width:0;font-style:normal;text-align:center;border-bottom:1.5px dotted #555;padding-bottom:4px;min-height:22px;line-height:1.4;overflow-wrap:anywhere}
       .qp-fl.nt{grid-column:1/-1;margin-right:40%}.qp-fl.nt>i{text-align:left}.qp-fl.an>i{color:#1A2B6D}.qp-fl:nth-child(5){grid-column:1}.qp-fl img{display:block;margin:0 auto -2px;max-height:52px;max-width:90%}
-      .qp-sb{all:unset;box-sizing:border-box;cursor:pointer;flex:none;height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--forest);background:#fff;color:var(--forest);font-size:13.5px;font-weight:600;line-height:32px;white-space:nowrap}.qp-sb:hover{background:#F1F6EE}.qp-sb.del{border-color:#D9DED7;color:#B42318}.qp-sb:focus-visible{outline:2px solid #2E7D32;outline-offset:2px}
       #rvPop .qrv .tg{white-space:nowrap;flex:none}@media (max-width:640px){#rvPop .qrv .ft{padding:12px 14px;gap:8px}#rvPop .qrv .ft .btn{flex:1 1 auto;min-width:0;min-height:48px;justify-content:center;text-align:center;padding:0 10px;font-size:14.5px;white-space:nowrap}#rvPop .qrv .bd{padding:12px 14px 16px}#rvPop .qrv .gh{gap:8px;padding:10px 12px}#rvPop .qrv .rvedit{padding:0 11px}}
       #v-qc tr.qx-rowv{cursor:pointer}#v-qc tr.qx-rowv:hover td:not(.qx-gray){background:#F1F6EE}
       #rvPop .qrv .rc.jump .rv{border-color:var(--forest);box-shadow:0 0 0 2px rgba(8,47,36,.18)}#rvPop .qrv .qrn{padding:10px 14px;font-size:14px;line-height:1.6;overflow-wrap:anywhere}
       body.qcdock #v-qc{margin-right:412px}@media (max-width:820px){body.qcdock #v-qc{margin-right:0;margin-bottom:60vh}html.qx-role #qcPop.dock{padding:0;align-items:flex-end;justify-content:stretch}html.qx-role #qcPop.dock .box{width:100%;height:58vh;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18)}html.qx-role #qcPop.hv-chk .ft{flex-wrap:wrap}html.qx-role #qcPop.hv-chk .ft .btn{flex:1 1 auto;justify-content:center}}
       #v-qc .latebox[hidden]{display:none}
       .qp-fl input{all:unset;box-sizing:border-box;width:100%;font-size:14.5px;color:#111}.qp-fl input::placeholder{color:#9AA39D}.qp-fl i:has(input:focus){border-bottom-color:#2E7D32;background:#F6FAF4}
-      @media (max-width:700px){.qx-doc .qp-ft{grid-template-columns:minmax(0,1fr)}.qx-doc .qp-fl.nt{grid-column:auto;margin-right:0}.qx-doc .qp-fl.an{flex-wrap:wrap}.qx-doc .qp-fl.an>i{min-width:120px}.qx-doc .qp-sb{margin-left:auto}}
+      @media (max-width:700px){.qx-doc .qp-ft{grid-template-columns:minmax(0,1fr)}.qx-doc .qp-fl.nt{grid-column:auto;margin-right:0}.qx-doc .qp-fl.an{flex-wrap:wrap}.qx-doc .qp-fl.an>i{min-width:120px}}
       .qp-of{text-align:right;font-size:12px;color:#444;margin-top:6px}
       .qs-next{margin-top:8px;font-size:13px;color:#1E4A90;font-weight:600}
       .qs-ok .qs-h+.qs-h{margin-top:10px;padding-top:10px;border-top:1px dashed #C9E4BC}
@@ -730,6 +713,9 @@
       .qsg-gap{margin:6px 0 10px;padding:10px 14px 10px 30px;border-radius:10px;background:#FFF7EC;color:#8A5300;font-size:14px}
       .qsg textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:10px;padding:8px 12px;font:inherit;font-size:14px}
       .qs-part{color:#A86400!important;font-weight:600}
+      .qsg{max-height:92vh;overflow:auto;box-sizing:border-box}.qsg-an{margin:0 0 12px;padding:12px 16px;border-radius:10px;background:#F0F7EC;font-size:15px;color:#1B2A22;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px}.qsg-an>b{color:#14532D;grid-column:1/-1}
+      .qsg-p{display:contents}.qsg-p small{font-size:13.5px;color:var(--muted)}.qsg-p>div>div+div{margin-top:6px}.qsg-p>div>div>small{display:block}
+      @media(max-width:480px){.qsg-an{grid-template-columns:minmax(0,1fr);row-gap:4px}}
       .qsg-f{display:flex;justify-content:flex-end;gap:10px;margin-top:16px}
       .qd{display:flex;flex-direction:column;gap:16px}
       .qd-hero .grow{flex:1}
@@ -1012,6 +998,8 @@
       .qr-setx{all:unset;box-sizing:border-box;cursor:pointer;min-width:36px;padding:0 10px;display:grid;place-items:center;border-left:1px solid #E6EBE2;color:#9AA59F;font-size:16px}
       .qr-setx:hover{color:#C62828;background:#FDECEA}.qr-setx.sure{color:#fff;background:#C62828;font-size:12px;font-weight:600}
       table.qx td.qx-chg:not(.qx-bad){background:#FFFDC2 !important}
+      /* กดรายการในประวัติการแก้ไข: กรอบเหลืองบางเฉพาะช่องที่แก้ แบบเดียวกับหัวหน้าแผนกโรงน้ำเชื่อม (27/12) */
+      table.qx tr td.qfocus.qf-edit{outline:1.5px solid #D4B200 !important;outline-offset:-1.5px;box-shadow:none}table.qx tr td.qfocus.qf-edit.qfirst{animation:none}
       table.qx td .qx-was{display:block;font-size:10.5px;line-height:1.15;color:#8a6d00;font-weight:500;white-space:nowrap}
       .qx-hdedit{margin:0 0 10px;padding:10px 14px;border-radius:12px;background:#FFF4D6;border:1px solid #E0A21B;color:#6b4a00;font-size:14px}
       .htb .hst.ret{background:#FDECEA;color:#C62828}
@@ -1237,9 +1225,6 @@
       if (e.target.closest('[data-qcedit]')){ qcMode = 'edit'; selH = ''; return setView('qc'); }
       if (e.target.closest('[data-qmchk]')) return qmChk(qcDate);
       if (isQM()){ const tr = e.target.closest('.qx-paper tr[data-qhr]'); if (tr){ if (!hasRow(qcDate, tr.dataset.qhr)) return; return qmRow(qcDate, tr.dataset.qhr, (e.target.closest('td') || {}).dataset?.qkk); } }
-      const sn = e.target.closest('[data-qcsign],[data-qcunsign]'); if (sn){ const id = sn.dataset.qcsign || sn.dataset.qcunsign, a = store.qc.sign = store.qc.sign || {}, o = a[qcDate] = a[qcDate] || {}, y = window.scrollY; if (!canEdit(qcDate)) return;
-        if (sn.dataset.qcsign){ if (o[id]) return; o[id] = { by:me().name, uid:me().id, at:nowIso() }; } else if ((o[id] || {}).uid===me().id) delete o[id];
-        save(); page(el); window.scrollTo(0, y); return toast(sn.dataset.qcsign ? `เซ็นชื่อ ${me().name} แล้ว` : 'ลบชื่อแล้ว'); }
       if (e.target.closest('[data-qcfull]')){ qcMode = 'doc'; return setView('qc'); }
       if (e.target.closest('[data-qcdd]')) return dd(document.querySelector('#qcHrDd .hxl').hidden);
       if (e.target.closest('[data-qcnow]')){ qcDate = curSlot().date; selH = ''; qG = ''; return page(el); }
@@ -1249,8 +1234,7 @@
       if (e.target.closest('[data-qcback]')){ if (isEdit(qcDate)){ qcMode = 'doc'; return setView('qc'); } return setView(isHead() ? 'qcreview' : 'qcdocs'); }   // หน้ากรอก → เอกสารของวันนั้น → รายการ
       const sa = e.target.closest('[data-qsact]'); if (sa){ const t = sa.dataset.qsact, d = qcDate;
         if (t==='sent'){ const w = canSubmit(d); if (w){ toast(w); return; }
-          const g = gaps(d); if (g.length){ sendBox(d, g, () => page(el)); return; }
-          subAct(d, 'sent'); toast('ส่งเอกสารให้หัวหน้าแผนก QC แล้ว'); }
+          return sendBox(d, gaps(d), () => page(el)); }
         return page(el); }
       const md = e.target.closest('[data-qcmode]'); if (md){ const [g, m] = md.dataset.qcmode.split('|'); setMode(g, m==='on'); page(el);
         if (m==='off'){ const b = el.querySelector(g==='*' ? '.qf-allwhy, .qf-skipbox' : `[data-qcwhyin="${g}"]`); if (b) b.closest('.qf-r, .qf-allwhy, .qf-sum')?.scrollIntoView({ block:'nearest', behavior:'smooth' }); }
@@ -1497,39 +1481,48 @@
       qcClearFocus(); const p = document.getElementById('qcPop'); if (p){ p.classList.add('dock'); document.body.classList.add('qcdock'); }
       document.querySelectorAll('#qcPop .on').forEach(x=>x.classList.remove('on')); if (src) src.classList.add('on');
       const cells = []; pairs.forEach(([h, k, pc])=>{ const c0 = pc || cat, tr = pp.querySelector(`tr[data-qhr="${h}"]`); if (!tr) return; const td = k ? tr.querySelector(`td[data-qkk="${k}"]`) : null;
+        if (k && !td && pairs.some(([h2, k2])=>h2===h && k2 && tr.querySelector(`td[data-qkk="${k2}"]`))) return;   /* ช่องนี้ไม่มีในแถว (ไม่ใช่รอบตรวจ) แต่ช่องอื่นมี → ไม่ตีกรอบทั้งแถว */
         (td ? [td] : [...tr.children]).forEach(c=>{ cells.push(c); if (!/\bqf-/.test(c.className)) c.classList.add('qfocus', 'qf-' + (c0==='none' ? 'nos' : c0 || 'bad')); }); });
       if (!cells.length) return toast('ไม่พบช่องนี้ในเอกสาร');
       cells[0].classList.add('qfirst'); setTimeout(()=>cells[0].scrollIntoView({ block:'center', inline:'center', behavior:'smooth' }), 60); };
   }
-  /* ยืนยันส่งทั้งที่ยังไม่ครบ */
+  /* ยืนยันก่อนส่ง: ชื่อผู้วิเคราะห์ที่ระบบลงให้ + ชั่วโมงที่บันทึก · g = สิ่งที่ยังขาด (ว่าง = ครบ) */
   function sendBox(d, g, done){
-    const m = document.createElement('div'); m.className = 'qsg-bg';
-    m.innerHTML = `<div class="qsg"><h3>ส่งเอกสารที่ยังไม่ครบ?</h3>
+    const m = document.createElement('div'), rw = signRows(d), ppl = [...new Set(rw.map(x=>x.by))].map(by=>[by, rw.filter(x=>x.by===by)]); m.className = 'qsg-bg';
+    m.innerHTML = `<div class="qsg"><h3>${g.length ? 'ส่งเอกสารที่ยังไม่ครบ?' : 'ส่งเอกสารให้หัวหน้าแผนก QC?'}</h3>
       <p class="qsg-doc"><b class="mono">${DOC.code}</b> · วันที่ ${dmy(d)}</p>
-      <ul class="qsg-gap">${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>
-      <p class="qsg-doc">หัวหน้าแผนก QC จะเห็นว่าเอกสารนี้ส่งแบบยังไม่ครบ · ระหว่างรออนุมัติกด "แก้ไข" ได้</p>
+      <div class="qsg-an"><b>ระบบจะเซ็นชื่อตามบัญชีผู้ใช้</b>${ppl.length ? ppl.map(([by, L])=>`<div class="qsg-p"><div><b>${esc(by)}</b>${by===me().name ? ' <small>(คุณ)</small>' : ''}</div><div>${L.map(x=>`<div>ผู้วิเคราะห์กะ ${x.n}${x.hs.length ? `<small>บันทึก ${x.hs.length} ชั่วโมง: ${x.hs.join(', ')}</small>` : ''}</div>`).join('')}</div></div>`).join('') : '<div class="qsg-p"><small>ยังไม่มีชื่อผู้วิเคราะห์</small></div>'}</div>
+      ${g.length ? `<ul class="qsg-gap">${g.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>` : ''}
+      <p class="qsg-doc">${g.length ? 'หัวหน้าแผนก QC จะเห็นว่าเอกสารนี้ส่งแบบยังไม่ครบ · ' : ''}ระหว่างรออนุมัติยังแก้ไขได้ (ใส่เหตุผล)</p>
       <textarea id="qsgWhy" rows="2" placeholder="หมายเหตุถึงหัวหน้าแผนก QC (ไม่บังคับ) เช่น ส่งตรวจกะเช้าก่อน"></textarea>
       <div class="qsg-f"><button class="btn" data-sg="x">ยกเลิก</button><button class="btn primary" data-sg="ok">ส่งให้หัวหน้าแผนก QC →</button></div></div>`;
     document.body.appendChild(m);
     m.addEventListener('click', e=>{ const b = e.target.closest('[data-sg]'); if (!b){ if (e.target===m) m.remove(); return; }
       if (b.dataset.sg==='x') return m.remove();
       const n = m.querySelector('#qsgWhy').value.trim();
-      subAct(d, 'sent', ['ส่งแบบยังไม่ครบ: ' + g.join(' · '), n].filter(Boolean).join(' — ')); subs()[d].partial = g; save();
+      subAct(d, 'sent', [g.length ? 'ส่งแบบยังไม่ครบ: ' + g.join(' · ') : '', n].filter(Boolean).join(' — ')); if (g.length) subs()[d].partial = g; save();
       m.remove(); toast('ส่งเอกสารให้หัวหน้าแผนก QC แล้ว'); done(); });
   }
   /* ท้ายฟอร์มตามแบบจริง (23/12): หมายเหตุ · ผู้วิเคราะห์กะ 1–3 · ผู้ตรวจสอบ · ว/ด/ป */
-  /* ผู้วิเคราะห์กะ (23/12): QC กดเซ็นชื่อเอง = ชื่อคนที่ล็อกอินอยู่ · store.qc.sign[วัน][กะ] = { by, uid, at } */
-  const signOf = (d, sh) => (((store.qc || {}).sign || {})[d] || {})[sh.id];
-  const signName = (d, sh) => (signOf(d, sh) || {}).by || '';
-  function signBtn(d, sh){ if (myRole().id!=='qc' || isHead() || !canEdit(d)) return '';
-    const g = signOf(d, sh); if (!g) return isFuture(d, sh.hours[0]) ? '' : `<button type="button" class="qp-sb" data-qcsign="${sh.id}">เซ็นชื่อ</button>`;
-    return g.uid===me().id ? `<button type="button" class="qp-sb del" data-qcunsign="${sh.id}">ลบชื่อ</button>` : ''; }   /* ลบได้เฉพาะชื่อตัวเอง */
+  /* ผู้วิเคราะห์กะ (27/12): ระบบลงชื่อให้เองจากคนที่ล็อกอินและบันทึกผล ไม่มีปุ่มเซ็นชื่อ
+     กะที่ลงชื่อ = กะตามเวลาที่กดบันทึก (คนกะ 1 บันทึกหลัง 16:00 → ชื่อขึ้นช่องกะ 2) · บันทึกหลังจบวันผลิตนั้นแล้ว = กะของแถวที่กรอก
+     หนึ่งกะลงได้หลายคน ไม่ซ้ำ (แบบเดียวกับระบบโรงแป้ง) · store.qc.sign = ชื่อที่เคยกดเซ็นไว้ก่อน 27/12 ยังแสดงอยู่ */
+  const isAn = o => o && o.by && (o.r ? o.r==='qc' : /^QC/.test(o.role || roleByName(o.by) || ''));
+  const signSh = (d, h, at) => { const t = new Date(at); return shiftOf(!isNaN(t) && prodDateOf(t)===d ? slotOf(t) : h); };
+  function signsOf(d, sh){ const L = [], o = (((store.qc || {}).sign || {})[d] || {})[sh.id]; if (o && o.by) L.push(o);
+    Object.entries(qs()[d] || {}).forEach(([h, s])=>{ if (!HOURS.includes(h) || !s) return; const fb = s._fb || {};
+      Object.keys(s).filter(k=>k[0]!=='_' && has(s[k])).forEach(k=>{ const x = fb[k] || (s._by ? { by:s._by, at:s._at } : null); if (isAn(x) && (signSh(d, h, x.at) || {}).id===sh.id) L.push({ by:x.by, at:x.at, h }); }); });
+    return L.sort((a, b)=>String(a.at || '').localeCompare(String(b.at || ''))); }
+  const signName = (d, sh) => [...new Set(signsOf(d, sh).map(x=>x.by))].join(', ');
+  /* ป๊อปอัปก่อนส่ง (27/12): ใครลงชื่อกะไหน และบันทึกชั่วโมงไหนไปแล้ว */
+  const signRows = d => SHIFTS.flatMap((sh, k)=>{ const m = new Map(); signsOf(d, sh).forEach(x=>{ if (!m.has(x.by)) m.set(x.by, new Set()); if (x.h) m.get(x.by).add(x.h); });
+    return [...m].map(([by, hs])=>({ n:k + 1, by, hs:HOURS.filter(h=>hs.has(h)) })); });
   const noteOfDay = d => ((store.qc || {}).note || {})[d] || '';
   function signFoot(d, edit){
     const x = subOf(d) || {}, fin = x.st==='final';
-    const f = (t, v, c, b) => `<div class="qp-fl ${c || ''}"><span>${t}</span><i>${v || ''}</i>${b || ''}</div>`;
+    const f = (t, v, c) => `<div class="qp-fl ${c || ''}"><span>${t}</span><i>${v || ''}</i></div>`;
     return `<div class="qp-ft">${f('<b>หมายเหตุ :</b>', edit && !isHead() ? `<input data-qcnote maxlength="200" autocomplete="off" aria-label="หมายเหตุท้ายเอกสาร" placeholder="พิมพ์หมายเหตุ (ถ้ามี)" value="${esc(noteOfDay(d))}">` : esc(noteOfDay(d)), 'nt')}
-      ${SHIFTS.map((sh, k)=>f(`ผู้วิเคราะห์กะ ${k + 1}`, esc(signName(d, sh)), 'an', signBtn(d, sh))).join('')}
+      ${SHIFTS.map((sh, k)=>f(`ผู้วิเคราะห์กะ ${k + 1}`, esc(signName(d, sh)), 'an')).join('')}
       ${f('ผู้ตรวจสอบ', !fin ? '' : x.mgSig ? `<img src="${x.mgSig}" alt="ลายเซ็น ${esc(x.mgBy)}" title="${esc(x.mgBy)}">` : esc(x.mgBy), 'an')}${f('ว/ด/ป', fin && x.mgAt ? dmy(x.mgAt.slice(0,10)) : '')}</div>`;
   }
   /* แถบสถานะเอกสาร (บนหน้าผลตรวจ QC) */
@@ -1947,6 +1940,6 @@ return; }
     icon:'<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>' };
   const SUM_VIEW = { id:'qcsum', label:'แดชบอร์ด QC', roles:['qm'], render: sumPage,
     icon:'<path d="M3 21h18"/><path d="M6 17V11M11 17V6M16 17v-4M20 17V9"/>' };
-  window.QC_EXT = { init, page, open: m => { if (view==='qc' && qcMode===m) return; qcMode = m; setView('qc'); }, badCount, views: [DOCS_VIEW, RV_VIEW, ROUND_VIEW]   /* แดชบอร์ด QC เอาออกแล้ว (DASH_VIEW, SUM_VIEW ไม่ได้ใช้ · อยากได้คืนให้ใส่ SUM_VIEW ไว้ตัวแรก) */ };
+  window.QC_EXT = { init, page, due: (d, h) => roundsOf(d).T104.includes(HOURS.indexOf(h)), open: m => { if (view==='qc' && qcMode===m) return; qcMode = m; setView('qc'); }, badCount, views: [DOCS_VIEW, RV_VIEW, ROUND_VIEW]   /* แดชบอร์ด QC เอาออกแล้ว (DASH_VIEW, SUM_VIEW ไม่ได้ใช้ · อยากได้คืนให้ใส่ SUM_VIEW ไว้ตัวแรก) */ };
 })();
 

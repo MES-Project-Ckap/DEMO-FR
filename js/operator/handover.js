@@ -2,9 +2,18 @@
    กะการทำงาน · ส่งกะ / รับกะ · แดชบอร์ดพนักงาน
    ===================================================================== */
 const SHIFTS = [ {id:'A',name:'กะเช้า',hours:HOURS.slice(0,8)}, {id:'B',name:'กะบ่าย',hours:HOURS.slice(8,16)}, {id:'C',name:'กะดึก',hours:HOURS.slice(16)} ];
-function shiftOf(h){ return SHIFTS.find(x=>x.hours.includes(h)); }
-function shRange(x){ return `${x.hours[0]}–${slotEnd(x.hours[7])}`; }
-function prevShift(date, sid){ const i = SHIFTS.findIndex(x=>x.id===sid); if (i>0) return { date, sh:SHIFTS[i-1] }; const d = new Date(date+'T00:00:00'); d.setDate(d.getDate()-1); return { date:ymd(d), sh:SHIFTS[2] }; }
+/* กะ 4 / กะ 5 (27/12): ใช้เฉพาะกะของพนักงาน ในวันผลิตที่หัวหน้าเปิดใช้ (store.twoLog · shift-cover.js) · SHIFTS ยังเป็น 3 กะเสมอ (QC · หัวหน้างาน · เอกสารใช้ตัวนี้)
+   ชั่วโมงที่บันทึก: กะ 4 = 08–19 · กะ 5 = 20–07 (07:00–08:00 คนกะดึกเป็นคนบันทึกและส่งกะ) */
+const SH_EX = [ {id:'D',name:'กะ 4',hours:HOURS.slice(0,12),t:'07:00–20:00'}, {id:'E',name:'กะ 5',hours:HOURS.slice(12),t:'20:00–08:00'} ];
+const SH_ALL = [...SHIFTS, ...SH_EX], shById = id => SH_ALL.find(x=>x.id===id);
+const shW = () => myRole().id==='sh' ? 'sh' : 'op';   /* กะของใคร: หัวหน้างานใช้ 3 กะเสมอ */
+const twoOn = date => (store.twoLog || []).find(x=>date >= x.from && (!x.to || date < x.to));
+function shiftsFor(date, w = shW()){ return w==='op' && twoOn(date) ? SH_EX : SHIFTS; }
+function shiftOf(h, date, w){ return (date ? shiftsFor(date, w) : SHIFTS).find(x=>x.hours.includes(h)); }   /* ไม่ใส่วันที่ = 3 กะปกติ */
+function shRange(x){ return x.t || `${x.hours[0]}–${slotEnd(x.hours.at(-1))}`; }
+const dayAdd = (date, n) => { const d = new Date(date+'T00:00:00'); d.setDate(d.getDate()+n); return ymd(d); };
+function prevShift(date, sid, w){ const L = shiftsFor(date, w), i = L.findIndex(x=>x.id===sid); if (i>0) return { date, sh:L[i-1] }; const d = dayAdd(date, -1); return { date:d, sh:shiftsFor(d, w).at(-1) }; }
+function nextKeyOf(k, w){ const [date, sid] = k.split('|'), L = shiftsFor(date, w), i = L.findIndex(x=>x.id===sid); if (i>=0 && i<L.length-1) return date+'|'+L[i+1].id; const d = dayAdd(date, 1); return d+'|'+shiftsFor(d, w)[0].id; }
 const handOf = (date, sid) => store.hand[date+'|'+sid];
 /* สรุปผลของกะ: บันทึกกี่ชั่วโมง ขาดชั่วโมงไหน ค่าเกินเกณฑ์อะไร (ไม่นับ pHQC ซึ่งเป็นของ QC และการวนกลับ) */
 function shiftStat(date, sh){
@@ -20,7 +29,7 @@ function shiftStat(date, sh){
     o.hours.push({ h, r, has, past, cur: i===hi, iss });
   }
   /* กะที่จบไปแล้วแต่ไม่มีบันทึกเลย = ไม่มีการผลิต/ไม่มีข้อมูล (ไม่นับว่าขาด) */
-  if (!o.rec && o.due===8){ o.miss = []; o.grade = 'none'; return o; }
+  if (!o.rec && o.due===sh.hours.length){ o.miss = []; o.grade = 'none'; return o; }
   const bad = o.miss.length + o.issues.length;
   o.grade = !o.started ? 'wait' : bad===0 ? 'good' : bad<=2 ? 'fair' : 'bad';
   return o;
@@ -36,7 +45,7 @@ function issueList(st){
   return li.length ? `<ul class="iss">${li.join('')}</ul>` : '<div class="okline">✓ ไม่มีชั่วโมงที่ขาดหรือค่าเกินเกณฑ์</div>';
 }
 function openHand(mode, date, sid){
-  const sh = SHIFTS.find(x=>x.id===sid), st = shiftStat(date, sh), ho = handOf(date, sid);
+  const sh = SH_ALL.find(x=>x.id===sid), st = shiftStat(date, sh), ho = handOf(date, sid);
   hoOpen = { mode, date, sid };
   const head = `${esc(sh.name)} ${shRange(sh)} · วันผลิต ${fmtDate(date)}`;
   const nums = `<div class="rsum"><div><b>${st.rec}</b>/8<span>ชม. ที่บันทึก</span></div><div class="${st.miss.length?'miss':''}"><b>${st.miss.length}</b><span>ชม. ที่ขาด</span></div><div class="${st.issues.length?'bad':''}"><b>${st.issues.length}</b><span>ค่าเกินเกณฑ์</span></div></div>`;
@@ -64,7 +73,7 @@ function submitHand(){
   if (mode==='send'){ store.hand[k] = { ...(store.hand[k]||{}), by:me().name, at, note }; toast('ส่งกะแล้ว'); }
   else {
     store.hand[k] = { ...store.hand[k], recvBy:me().name, recvAt:at, recvNote:note };
-    const sh = SHIFTS.find(x=>x.id===sid), rows = getDoc(date).rows;
+    const sh = SH_ALL.find(x=>x.id===sid), rows = getDoc(date).rows;
     for (const h of sh.hours) if (hasData(rows[h])) rows[h].reviewer = me().name;
     toast('รับกะแล้ว · ลงชื่อผู้ทบทวนในเอกสารแล้ว');
   }
@@ -86,70 +95,91 @@ document.addEventListener('click', e=>{
 /* การ์ดสรุปการบันทึกกะนี้ (ย้ายมาอยู่หน้า บันทึกการผลิต) */
 /* ปุ่ม บันทึกแล้ว / แก้ไข / ยังไม่ได้บันทึก เอาออก 22/12 (ผู้ใช้สั่ง) */
 /* แถบส่งกะ/รับกะ เหนือตัวอย่างเอกสาร (หน้าบันทึก) */
-/* ---------- ลืมส่งกะ: เตือนก่อนหมดกะ · ส่งย้อนหลัง · บอกกะถัดไป (เฉพาะพนักงาน · หัวหน้างานใช้ของ head.js) ---------- */
-const nextShId = sid => SHIFTS[(SHIFTS.findIndex(x=>x.id===sid)+1) % SHIFTS.length].id;
+/* ---------- ลืมส่งกะ: เตือนก่อนหมดกะ · ส่งใบที่ค้าง · บอกกะถัดไป (เฉพาะพนักงาน · หัวหน้างานใช้ของ head.js) ---------- */
 /* กะนั้นมีคนทำงานจริงไหม: บันทึกการผลิตอย่างน้อย 1 ชั่วโมง หรือเริ่มเขียนบันทึกส่งกะไว้ (กะที่ไม่มีการผลิตไม่ต้องทวง) */
-/* ส่งกะย้อนหลังใช้ได้ทั้งพนักงานและหัวหน้างาน (เพิ่มหัวหน้างาน 21/12) · หัวหน้างานเก็บบันทึกส่งกะแยกที่ store.hvHand (head.js) */
+/* ส่งใบที่ค้างใช้ได้ทั้งพนักงานและหัวหน้างาน (เพิ่มหัวหน้างาน 21/12) · หัวหน้างานเก็บบันทึกส่งกะแยกที่ store.hvHand (head.js) */
 const lateRole = () => ['op','sh'].includes(myRole().id);
 const HD = () => myRole().id==='sh' ? (store.hvHand = store.hvHand || {}) : store.hand;
 /* หน้าส่งกะของพนักงานไม่ล็อกตามเวลา (22/12 ผู้ใช้สั่ง · ใช้เดโมตอนไหนก็ได้): ใช้กะของตัวเองของวันผลิตวันนี้เสมอ นาฬิกาไม่ถูกเลื่อน
    ของจริงถ้าจะกลับไปล็อกตามเวลา: ตั้ง HAND_FREE = false · ใช้กับหัวหน้างานด้วย (23/12) */
 const HAND_FREE = true;
 function handSlot(){
-  const c = curSlot(), my = HAND_FREE && lateRole() && SHIFTS.find(x=>x.id===me().sh);
-  return my && my.id!==shiftOf(c.hour).id ? { date:c.date, hour:my.hours[0], n:c.n } : c;
+  const bk = HAND_FREE && lateRole() && covBack(USERS.find(u=>u.id===store.user) || {}); if (bk){ const [d, s] = bk.split('|'); return { date:d, hour:shById(s).hours[0], n:curSlot().n }; }
+  const c = curSlot(), my = HAND_FREE && lateRole() && shiftsFor(c.date).find(x=>x.id===me().sh);
+  return my && my.id!==shiftOf(c.hour, c.date).id ? { date:c.date, hour:my.hours[0], n:c.n } : c;
 }
 function handWorked(k, H){
   const [d, sid] = k.split('|'), rows = (store.docs[d] || { rows:{} }).rows || {}, f = ((H || HD())[k] || {}).f19 || {};
-  return SHIFTS.find(x=>x.id===sid).hours.some(h=>hasData(rows[h])) || (f.did || []).some(r=>r.what) || (f.p5 || []).some(r=>r.topic) || !!f.noP5;
+  return SH_ALL.find(x=>x.id===sid).hours.some(h=>hasData(rows[h])) || (f.did || []).some(r=>r.what) || (f.p5 || []).some(r=>r.topic) || !!f.noP5;
 }
-/* ใบส่งกะของกะตัวเองที่หมดเวลาแล้ว ย้อนหลัง 14 วัน (ใหม่ → เก่า) ใช้เป็นตัวเลือกวันของหน้าส่งกะย้อนหลัง */
+/* ใบส่งกะของกะตัวเองที่หมดเวลาแล้ว ย้อนหลัง 14 วัน (ใหม่ → เก่า) ใช้หาใบที่ค้างส่ง */
 function handOwnPast(){
-  const sid = me().sh; if (!lateRole() || !sid) return [];
-  const c = handSlot(); let q = prevShift(c.date, shiftOf(c.hour).id); while (q.sh.id!==sid) q = prevShift(q.date, q.sh.id);
-  return Array.from({ length:14 }, (_, i)=>{ const d = new Date(q.date+'T00:00:00'); d.setDate(d.getDate()-i); return ymd(d)+'|'+sid; });
+  if (!lateRole() || !me().sh) return [];
+  const c = handSlot(), cur = c.date+'|'+shiftOf(c.hour, c.date).id, out = [];
+  for (let i = 0; i < 15; i++){ const d = dayAdd(c.date, -i);   /* รวมกะที่ควบด้วย (handOwnK) · วันนี้นับเฉพาะกะที่จบแล้ว */
+    [...shiftsFor(d)].reverse().forEach(x=>{ const k = d+'|'+x.id; if (k!==cur && handOwnK(k) && !(covMine(k) && covHold(k)) && now() >= covAt(k, 1)) out.push(k); }); }
+  return out.slice(0, 14);
 }
-const handUnsent = () => handOwnPast().filter(k=>!(HD()[k] || {}).at && handWorked(k));   /* ทำงานจริงแต่ยังไม่ได้ส่ง */
-const handLateKey = () => handUnsent()[0] || '';
-function handLateBtn(){   /* ปุ่มส่งกะย้อนหลัง วางข้างปุ่ม รับกะ / ส่งกะ (พนักงาน · หัวหน้างาน) */
-  if (!lateRole() || !me().sh || hLateMode) return ''; const n = handUnsent().length;
-  return `<button type="button" class="btn hlb" data-hlate>ส่งกะย้อนหลัง${n ? ` (ค้าง ${n} กะ)` : ''}</button>`;
-}
-let hLateMode = false;   /* เปิดหน้า "ส่งกะย้อนหลัง" (กดจากปุ่ม) อยู่ */
-document.addEventListener('click', e=>{ if (!e.target.closest('[data-hlate]')) return; const k = handLateKey() || handOwnPast()[0]; if (!k) return; hLateMode = true; hTry = false; hPin = k; view==='hand' ? renderHand() : setView('hand'); });
-/* ใบที่ส่งย้อนหลังมาถึงกะเรา แต่เลยกะที่ต้องรับไปแล้ว (ไม่เกิน 14 วัน) */
+const handUnsent = () => handOwnPast().filter(k=>!(HD()[k] || {}).at && (handWorked(k) || covMine(k) || (HD()[covPrevK(k)] || {}).recvBy===me().name || (covMine(covNowK()) && k===covPrevK(covNowK()))));   /* ทำงานจริงแต่ยังไม่ได้ส่ง · ควบกะต่อจากกะตัวเองที่ยังไม่ส่ง */
+let hLateMode = false;   /* เปิดฟอร์มส่งกะของกะที่จบแล้วแต่ยังไม่ได้ส่งอยู่ · ไม่มีหน้าส่งกะย้อนหลังแล้ว (27/12 ผู้ใช้สั่ง) */
+/* ใบที่ส่งหลังหมดกะมาถึงกะเรา แต่เลยกะที่ต้องรับไปแล้ว (ไม่เกิน 14 วัน) */
 function handIncLate(){
   const lim = new Date(now()); lim.setDate(lim.getDate()-14);
   const today = HAND_FREE && lateRole() ? curSlot().date : '';   /* ไม่ล็อกเวลา: กะดึกของวันนี้ส่งแล้ว กะเช้ารับได้เลย ไม่ต้องรอพรุ่งนี้ */
-  const H = HD(); return Object.keys(H).filter(k=>{ const h = H[k], [d, sid] = k.split('|'); return (h.late || today===d) && h.at && !h.recvBy && hcPass(h) && nextShId(sid)===me().sh && d >= ymd(lim); }).sort()[0] || '';
+  const H = HD(); return Object.keys(H).filter(k=>{ const h = H[k], [d, sid] = k.split('|'); return (new Date(h.at) >= covAt(k, 1) || today===d) && h.at && !h.recvBy && hcPass(h) && handOwnK(nextKeyOf(k)) && d >= ymd(lim); }).sort()[0] || '';
 }
-const handNm = k => { const [d, sid] = k.split('|'); return `${SHIFTS.find(x=>x.id===sid).name} ${fmtDate(d)}`; };
+const handNm = k => { const [d, sid] = k.split('|'); return `${SH_ALL.find(x=>x.id===sid).name} ${fmtDate(d)}`; };
 function handBars(){
-  if (!lateRole() || !me().sh || (hLateMode && hPin)) return '';   /* อยู่หน้าส่งย้อนหลัง: ไม่ต้องเตือนซ้ำ */
-  const { date, hour } = handSlot(), cs = shiftOf(hour), curK = date+'|'+cs.id, p = prevShift(date, cs.id), prevK = p.date+'|'+p.sh.id;
-  const ch = HD()[curK] || {}, ph = HD()[prevK] || {}, mine = me().sh===cs.id, inc = handIncLate(), o = [];
+  if (!lateRole() || !me().sh || (hLateMode && hPin)) return '';   /* อยู่ฟอร์มของใบที่ค้าง: ไม่ต้องเตือนซ้ำ */
+  const { date, hour } = handSlot(), cs = shiftOf(hour, date), curK = date+'|'+cs.id, p = prevShift(date, cs.id), prevK = p.date+'|'+p.sh.id;
+  const ch = HD()[curK] || {}, ph = HD()[prevK] || {}, mine = handOwnK(curK), inc = handIncLate(), o = [];
   const IC = { clock:'<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>', warn:'<path d="M12 8v5M12 16.5v.1"/><circle cx="12" cy="12" r="9"/>', inn:'<path d="M12 4v10M8 10.5l4 4 4-4M5 19h14"/>', ok:'<path d="M5 12.5l4.5 4.5L19 7.5"/>' };
   const bar = (cls, ic, b, sm, btn='') => o.push(`<div class="hnb ${cls}" role="status"><span class="hni2"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[ic]}</svg></span><div><b>${b}</b><small>${sm}</small></div>${btn}</div>`);
   const left = 60 - now().getMinutes();
   const rv = HC_BY[hcMine()];
   /* หน้าฟอร์มเตือนเฉพาะใบที่เปิดแก้อยู่ · ใบที่ต้องส่ง/แก้ทั้งหมดอยู่ในแท็บ "กะที่ต้องส่ง" (24/12) */
-  const cur = HD()[hSel] || {}; if (hcSt(cur)==='ret' && me().sh===hSel.split('|')[1]) bar('ret', 'warn', `${rv}ตรวจไม่ผ่าน · ${handNm(hSel)}`, `เหตุผล: ${esc(cur.chk.note)} · โดย ${esc(cur.chk.by)} ${hcT(cur.chk.at)}`);
-  if (mine && !ch.at && hour===cs.hours[7] && left<=30 && !handGate())
+  const cur = HD()[hSel] || {}; if (hcSt(cur)==='ret' && handOwnK(hSel)) bar('ret', 'warn', `${rv}ตรวจไม่ผ่าน · ${handNm(hSel)}`, `เหตุผล: ${esc(cur.chk.note)} · โดย ${esc(cur.chk.by)} ${hcT(cur.chk.at)}`);
+  if (mine && !ch.at && hour===cs.hours.at(-1) && left<=30 && !handGate())
     bar('', 'clock', `อีก ${left} นาทีหมด${cs.name} · คุณยังไม่ได้ส่งกะ`, 'เขียนสิ่งที่ทำและงานที่ฝากกะถัดไป แล้วกดส่งกะก่อนออก', hSel===curK ? '' : '<button type="button" class="btn primary" data-hgohand>ไปส่งกะ</button>');
-  if (mine && ch.at && hSel===curK && hcSt(ch)!=='ret')   /* ส่งตามเวลากะ = เขียว */
-    bar('ok', 'ok', hcSt(ch)==='wait' ? 'ส่งกะแล้ว' : 'ส่งกะสำเร็จแล้ว', `${handNm(curK)} · ส่งเมื่อ ${new Date(ch.at).toTimeString().slice(0,5)} น. · ${ch.recvBy ? `รับกะแล้วโดย ${esc(ch.recvBy)}` : hcOk(ch) ? `${esc(ch.chk.by)} ตรวจผ่านแล้ว · รอกะถัดไปรับกะ` : `รอ${rv}ตรวจสอบ`}`);
+  if (mine && ch.at && hSel===curK && hcSt(ch)!=='ret')   /* รอตรวจ = ยังไม่ขึ้นสำเร็จ · ตรวจผ่าน = เขียว (27/12 ผู้ใช้สั่ง) */
+    if (hcSt(ch)==='wait' && covMine(nextKeyOf(curK))) bar('ok', 'ok', 'ส่งกะแล้ว', `${handNm(curK)} · ส่งเมื่อ ${new Date(ch.at).toTimeString().slice(0,5)} น.`);   /* ควบกะต่อ = ไม่ต้องรออนุมัติ */
+    else if (hcSt(ch)==='wait') o.push(covCard({ t:handWaitTx(ch), s:`รอ${rv}ตรวจสอบ`, see:'' }));   /* การ์ด + ป๊อปอัปตอนส่ง แบบเดียวกับส่งกะสำเร็จ (27/12 ผู้ใช้สั่ง) */
+    else o.push(covCard({ ok:1, t:'ส่งกะสำเร็จ', s:handOkTx(curK, ch) }));   /* การ์ดแบบเดียวกับสถานะอื่น (27/12 ผู้ใช้สั่ง) */
   const rk = mine && ph.at && !ph.recvBy && hcPass(ph) ? prevK : inc;
   if (rk && hSel!==rk)
-    bar('info', 'inn', `${handNm(rk)} ส่งกะมาแล้ว${HD()[rk].late ? ' (ส่งย้อนหลัง)' : ''}`, 'อ่านงานที่ฝากไว้ แล้วกดรับกะ', `<button type="button" class="btn primary" data-ho="recv|${rk}">ดูและรับกะ</button>`);
+    bar('info', 'inn', `${handNm(rk)} ส่งกะมาแล้ว`, 'อ่านงานที่ฝากไว้ แล้วกดรับกะ', `<button type="button" class="btn primary" data-ho="recv|${rk}">ดูและรับกะ</button>`);
   return o.join('');
 }
+/* ส่งกะสำเร็จ (27/12 ผู้ใช้สั่ง): ขึ้นป๊อปอัปครั้งเดียว แล้วเหลือการ์ดในหน้าส่งกะ
+   สำเร็จเมื่อตรวจผ่าน (พนักงาน = หัวหน้างานตรวจ · หัวหน้างาน = พนักงานสำนักงานตรวจ) จึงขึ้นตอนเข้าระบบครั้งถัดไป · okPop ตั้งตอนส่ง ลบตอนกดปิด */
+const handNxTx = k => `รอ${covName(nextKeyOf(k))}รับกะ`;   /* บอกชื่อกะที่ต้องรับจริง: ควบกะบ่ายแล้วส่ง = รอกะดึก ไม่ใช่กะบ่าย (27/12 ผู้ใช้สั่ง) */
+const handOkTx = (k, h) => `${handNm(k)} · ส่งเมื่อ ${h.at.slice(11, 16)} น.${h.recvBy ? ` · รับกะแล้วโดย ${esc(h.recvBy)}` : ` · ${handNxTx(k)}`}`;
+const handOkKey = () => !store.login || !lateRole() ? '' : Object.keys(HD()).filter(k=>{ const h = HD()[k] || {}; return h.okPop && h.by===me().name && hcOk(h); }).sort().pop() || '';
+const handWaitTx = h => `ส่งกะแล้ว เมื่อ ${h.at.slice(11, 16)} น.`;   /* + "รอหัวหน้างานตรวจสอบ" แค่นั้น (27/12 ผู้ใช้สั่ง) */
+function handPop(ok, t, tx, see = COV_SEE){
+  document.getElementById('covPop')?.remove();
+  document.body.insertAdjacentHTML('beforeend', `<div id="covPop" class="okpop"><div class="cvb" role="dialog" aria-modal="true" aria-labelledby="covT"><div class="cvwt${ok ? ' ok' : ''}"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="${ok ? 'M8 12.3l2.7 2.7L16 9.5' : 'M12 7.5V12l3 2'}"/></svg><h3 id="covT">${t}</h3><p>${tx}</p>${see ? `<small>${see}</small>` : ''}</div><div class="cvf"><button type="button" class="btn big primary" data-hokx>ตกลง</button></div></div></div>`);
+  document.querySelector('#covPop [data-hokx]').focus();
+}
+/* หัวหน้างาน: ยังไม่ส่งเอกสารให้พนักงานสำนักงาน = ส่งกะ/ควบกะต่อไม่ได้ (27/12 ผู้ใช้สั่ง) · คืน true ถ้ากันไว้ */
+function handDocFirst(k){
+  if ((HD()[k] || {}).at || typeof shDocDue!=='function') return false; const s = shDocDue(k), d = k.split('|')[0]; if (!s) return false;
+  handPop(0, 'ต้องส่งเอกสารก่อนส่งกะ', `เอกสารวันผลิต ${fmtDate(d)} · ${{ check:'ยังไม่ได้ตรวจ', wait:'รอพนักงานแก้แถวที่ตีกลับ', send:'ยังไม่ได้ส่งให้พนักงานสำนักงาน' }[s]}`, '');
+  document.querySelector('#covPop .cvf').innerHTML = `<button type="button" class="btn big" data-hokx>ปิด</button><button type="button" class="btn big primary" data-hdocgo="${d}">ไปที่เอกสาร</button>`;
+  document.querySelector('#covPop [data-hdocgo]').focus(); return true;
+}
+document.addEventListener('click', e=>{ const b = e.target.closest && e.target.closest('[data-hdocgo]'); if (b){ handOkClose(); shDocGo(b.dataset.hdocgo); } });
+function handOkPop(){ const k = handOkKey(); if (k && !covUi) handPop(1, 'ส่งกะสำเร็จ', handOkTx(k, HD()[k])); }
+function handOkClose(){ Object.values(HD()).forEach(h=>{ if (h.okPop && h.by===me().name && hcOk(h)) delete h.okPop; }); save(); document.getElementById('covPop')?.remove(); }
+document.addEventListener('click', e=>{ if (e.target.closest && e.target.closest('[data-hokx]')) handOkClose(); });
+document.addEventListener('keydown', e=>{ if (e.key==='Escape' && document.querySelector('#covPop.okpop')) handOkClose(); });
 function renderHandBar(){ const el = $('#handBar'); if (!el) return; const h = handBars(); if (el._h!==h){ el._h = h; el.innerHTML = h; } }
-/* ตัวเลขที่เมนูส่งกะ: เรื่องที่พนักงานคนนี้ต้องทำ (ใกล้หมดกะยังไม่ส่ง · ส่งย้อนหลัง · รอรับกะ) */
+/* ตัวเลขที่เมนูส่งกะ: เรื่องที่พนักงานคนนี้ต้องทำ (ใกล้หมดกะยังไม่ส่ง · รอรับกะ) */
 function handBadge(){
   const a = $('.nav a[data-go="hand"]'); if (!a) return; let n = 0;
   if (lateRole() && me().sh){
-    const { date, hour } = handSlot(), cs = shiftOf(hour), p = prevShift(date, cs.id), ch = HD()[date+'|'+cs.id] || {}, ph = HD()[p.date+'|'+p.sh.id] || {}, mine = me().sh===cs.id;
-    const end = mine && !ch.at && hour===cs.hours[7] && now().getMinutes()>=30;
+    const { date, hour } = handSlot(), cs = shiftOf(hour, date), p = prevShift(date, cs.id), ch = HD()[date+'|'+cs.id] || {}, ph = HD()[p.date+'|'+p.sh.id] || {}, mine = handOwnK(date+'|'+cs.id);
+    const end = mine && !ch.at && hour===cs.hours.at(-1) && now().getMinutes()>=30;
     /* นับใบที่ต้องส่งทุกใบ ไม่ซ้ำ (ถูกตาม · ตรวจไม่ผ่าน · ค้างส่ง · ใกล้หมดกะ) */
     n = new Set([...handSendKeys(), ...(end ? [date+'|'+cs.id] : [])]).size + ((mine && ph.at && !ph.recvBy && hcPass(ph)) || handIncLate() ? 1 : 0) + hcTodo();
   }
@@ -159,28 +189,29 @@ function handBadge(){
 }
 document.addEventListener('click', e=>{ if (e.target.closest("[data-hgohand]")){ hHist = false; hChk = ''; hPin = ''; hLateMode = false; setView('hand'); } });
 /* เดโม: จำลองสถานการณ์ลืมส่งกะ (ของจริงไม่มีปุ่มนี้) */
-const handDemoRow = () => `<div class="hdemo2"><span>⚡ เดโม ลองดู:</span><button type="button" data-hsim="end">อีก 20 นาทีหมดกะ</button><button type="button" data-hsim="miss">กะก่อนลืมส่ง</button><button type="button" data-hsim="nop5">กะก่อนไม่มีงานค้าง</button><button type="button" data-hclrday>ล้างส่งกะวันนี้</button>${S().sim.on ? '<button type="button" data-hsim="off">กลับเวลาจริง</button>' : ''}</div>`;
-const handUnsend = k => { const h = store.hand[k] = store.hand[k] || {}; if (!h.f19) h.f19 = demoF19(); ['at','by','byRole','note','recvBy','recvAt','hdBy','hdAt','late','lateWhy','chk','chkLog','reAt'].forEach(x=>delete h[x]); ['Wait','Ask'].forEach(x=>delete hcMap(x, hcMine())[k]); if (store.handAck) delete store.handAck[ackK(k)]; };
+const handDemoRow = () => `<div class="hdemo2"><span>⚡ เดโม ลองดู:</span><button type="button" data-hsim="end">อีก 20 นาทีหมดกะ</button><button type="button" data-hsim="miss">กะก่อนลืมส่ง</button><button type="button" data-hsim="nop5">กะก่อนไม่มีงานค้าง</button><button type="button" data-hclrday>ล้างส่งกะวันนี้</button>${covDemoBtns()}${S().sim.on ? '<button type="button" data-hsim="off">กลับเวลาจริง</button>' : ''}</div>`;
+const handUnsend = k => { const h = store.hand[k] = store.hand[k] || {}; if (!h.f19) h.f19 = demoF19(); ['at','by','byRole','note','recvBy','recvAt','hdBy','hdAt','late','lateWhy','chk','chkLog','askLog','reAt','okPop'].forEach(x=>delete h[x]); ['Wait','Ask'].forEach(x=>delete hcMap(x, hcMine())[k]); if (store.handAck) delete store.handAck[ackK(k)]; };
 function ackK(k){ return (myRole().id==='sh' ? 'sh:' : '')+k; }   /* รับกะแบบไม่มีใบส่ง: จำแยกพนักงาน / หัวหน้างาน */
 document.addEventListener('click', e=>{
   const b = e.target.closest('[data-hsim]'); if (!b) return;
-  const c = handSlot(), cs = shiftOf(c.hour), m = b.dataset.hsim;   /* พนักงาน: cs = กะของตัวเอง → "กะก่อนลืมส่ง" ไม่ต้องเลื่อนเวลา */ hPin = ''; hTry = false; hLateMode = false;
+  const c = handSlot(), cs = shiftOf(c.hour, c.date), m = b.dataset.hsim;   /* พนักงาน: cs = กะของตัวเอง → "กะก่อนลืมส่ง" ไม่ต้องเลื่อนเวลา */ hPin = ''; hTry = false; hLateMode = false;
   if (m==='off'){ S().sim.on = false; save(); toast('กลับมาใช้เวลาจริงแล้ว'); return setView('hand'); }
   if (m==='miss' || m==='nop5'){
     /* อิงกะของผู้ใช้ (22/12): ผู้ใช้อยู่กะอื่น → เลื่อนเวลาจำลองไปต้นกะของผู้ใช้ แล้วให้กะก่อนหน้าผู้ใช้ "ลืมส่ง" · จะเห็นแถบ "… ยังไม่ได้ส่งกะ" */
     /* ยึดวันที่ปัจจุบัน (22/12 ผู้ใช้สั่ง): เวลาจำลองอยู่ในวันที่ปฏิทินวันนี้เสมอ ไม่ข้ามไปพรุ่งนี้
        ต้นกะของผู้ใช้ในวันนี้: กะเช้า 08:10 / กะบ่าย 16:10 = วันผลิตวันนี้ · กะดึก 00:10 = วันผลิตเมื่อวาน (ช่วง 00–08 น. ของวันนี้) */
-    const my = SHIFTS.find(x=>x.id===me().sh) || cs; let pd = c.date;
+    const my = SH_ALL.find(x=>x.id===me().sh) || cs; let pd = c.date;
     if (my.id!==cs.id){ const today = ymd(new Date()), h0 = my.hours[0];
       pd = today; if (Number(h0.slice(0,2)) < 8){ const d = new Date(today+'T00:00:00'); d.setDate(d.getDate()-1); pd = ymd(d); }
       S().sim = { ...S().sim, on:true, date:today, time:h0.slice(0,2)+':10', setAt:Date.now() }; }
     const p = prevShift(pd, my.id); handUnsend(p.date+'|'+p.sh.id);
+    if (m==='miss'){ const pp = covPrevK(p.date+'|'+p.sh.id), u = USERS.find(x=>x.r===myRole().id && x.sh===p.sh.id); if (u) (store.handAck = store.handAck || {})[ackK(pp)] = { by:u.name, at:tlStamp() }; }   /* ลืมส่ง = มีคนรับกะนั้นแล้วแต่ไม่ส่ง (ไม่ใช่ไม่มีคนมา) */
     if (m==='nop5'){ const h = store.hand[p.date+'|'+p.sh.id], u = USERS.find(x=>x.r===myRole().id && x.sh===p.sh.id) || me(), n = now();   /* กะก่อนส่งมาแล้ว ติ๊กไม่มีงานค้าง */
-      h.f19.noP5 = 1; h.f19.p5 = [{}]; Object.assign(h, { by:u.name, byRole:u.role, at:ymd(n)+'T'+n.toTimeString().slice(0,8), note:'ไม่มีงานค้าง' }); h.chk = { st:'ok', by:hcMine()==='sh' ? USERS.find(x=>x.r==='ad').name : hcHead(p.sh.id), at:h.at, note:'' }; }
+      h.f19.noP5 = 1; h.f19.p5 = [{}]; Object.assign(h, { by:u.name, byRole:u.role, at:ymd(n)+'T'+n.toTimeString().slice(0,8), note:'ไม่มีงานค้าง' }); h.chk = { st:'ok', by:hcMine()==='sh' ? USERS.find(x=>x.r==='ad').name : hcHead(p.sh.id, p.date), at:h.at, note:'' }; }
     save();
     toast(`จำลองแล้ว: ${my.id!==cs.id ? `เวลา ${my.hours[0].slice(0,2)}:10 (${my.name}) · ` : ''}${p.sh.name}${m==='nop5' ? 'ส่งกะแล้ว ไม่มีงานค้าง' : 'ลืมส่งกะ'}`); return setView('hand'); }
   /* อีก 20 นาทีหมดกะ: ต้องเลื่อนเวลาจำลอง (อยู่ในวันที่วันนี้) · กะดึก 07:40 ของวันนี้ = วันผลิตเมื่อวาน */
-  const lh = cs.hours[7]; let pd = c.date, sd = calDate(pd, lh); const td = ymd(new Date());
+  const lh = cs.hours.at(-1); let pd = c.date, sd = calDate(pd, lh); const td = ymd(new Date());
   if (sd > td){ const d = new Date(pd+'T00:00:00'); d.setDate(d.getDate()-1); pd = ymd(d); sd = calDate(pd, lh); }
   handUnsend(pd+'|'+cs.id);
   S().sim = { ...S().sim, on:true, date:sd, time:lh.slice(0,2)+':40', setAt:Date.now() }; save(); toast(`จำลองเวลาเป็น ${lh.slice(0,2)}:40 แล้ว`); setView('hand');
@@ -190,7 +221,7 @@ function renderShiftBar(){
   const el = $('#shiftBar'); if (el){ el.innerHTML = ''; el.style.display = 'none'; } return;
   const { date, hour } = curSlot(), cs = shiftOf(hour), st = shiftStat(date, cs), ho = handOf(date, cs.id);
   const p = prevShift(date, cs.id), ph = handOf(p.date, p.sh.id);
-  const prev = !ph ? `<span class="chip">ยังไม่ส่งกะ</span>` : ph.recvBy ? `<span class="chip ok">✓ รับกะแล้ว · ${esc(ph.recvBy)}</span>` : `<button class="btn primary" data-ho="recv|${p.date}|${p.sh.id}">รับกะ</button>`;
+  const prev = !ph ? `<span class="chip">รอส่งกะ</span>` : ph.recvBy ? `<span class="chip ok">✓ รับกะแล้ว · ${esc(ph.recvBy)}</span>` : `<button class="btn primary" data-ho="recv|${p.date}|${p.sh.id}">รับกะ</button>`;
   $('#shiftBar').innerHTML = `<div class="sbar card">
     <div class="sbi"><span class="sbk">กะก่อนหน้า</span><b>${esc(p.sh.name)} ${shRange(p.sh)}</b>${ph&&!ph.recvBy?'<span class="chip warn">ส่งมอบแล้ว รอรับกะ</span>':''}<div class="grow"></div>${prev}</div>
     <div class="sbi"><span class="sbk">กะนี้</span><b>${esc(cs.name)} ${shRange(cs)}</b><span class="muted">บันทึกแล้ว ${st.rec}/8 ชม.</span><div class="grow"></div>${ho?`<span class="chip ok">✓ ส่งกะแล้ว</span><button class="btn" data-ho="send|${date}|${cs.id}">แก้บันทึกส่งกะ</button>`:`<button class="btn" data-ho="send|${date}|${cs.id}">ส่งกะ</button>`}</div>
@@ -219,8 +250,8 @@ const F19_BAGS = [['candle','ถุงกรองหลัง Candle'], ['hot',
 function f19New(){ return { proc:'', procWhy:'', p1:[{}], resin:{}, p3:[{},{},{},{}], filt:{}, bags:{ candle:{}, hot:{} }, did:[{}], p5:[{}] }; }
 let hSel = '', hPin = '', hTry = false, hResinOpen = false; const hTrim = new Set();
 function f19Of(k){ const h = store.hand[k] = store.hand[k] || {}; if (!h.f19) h.f19 = f19New(); if (!h.f19.did) h.f19.did = [{}]; return h.f19; }
-/* ส่งกะ ตอนที่ 1: ระบบดึงสิ่งที่ทำจากบันทึกการผลิตรายชั่วโมงของกะนั้น ให้พนักงานติ๊กเลือก (เฉพาะพนักงาน · หัวหน้างานใช้แบบเดิม) */
-const didAutoOn = () => myRole().id==='op';
+/* ส่งกะ ตอนที่ 1: ระบบดึงสิ่งที่ทำจากบันทึกการผลิตรายชั่วโมงของกะนั้น ให้ติ๊กเลือก (พนักงานและหัวหน้างานใช้แบบเดียวกัน · 27/12 ผู้ใช้สั่ง) */
+const didAutoOn = () => ['op','sh'].includes(myRole().id);
 function f19Auto(sd, sh){
   const rows = (store.docs[sd] || { rows:{} }).rows, hs = sh.hours.filter(h=>hasData(rows[h])), out = [];
   if (!hs.length) return out;
@@ -245,14 +276,18 @@ function f19Auto(sd, sh){
   return out;
 }
 /* รายการที่ระบบดึง + รายการที่เคยติ๊กไว้แต่ไม่มีในบันทึกแล้ว · อัปเดตข้อความของที่ติ๊กไว้ให้ตรงกับบันทึกล่าสุด */
-function f19AutoList(f, sd, sh){
-  const auto = f19Auto(sd, sh), by = Object.fromEntries(auto.map(a=>[a.k, a]));
-  (f.did || []).forEach(r=>{ if (!r.auto) return; if (by[r.auto]) r.what = by[r.auto].what; else auto.push({ k:r.auto, what:r.what }); });
+/* key: 'did' = สิ่งที่ทำ · 'p5' = งานค้าง · หัวหน้างานมีงานที่กดตรวจ/ตีกลับในกะเพิ่ม (shWork ใน head.js) */
+const f19Col = key => key==='did' ? 'what' : 'topic';
+/* กะที่ยังไม่เริ่ม ไม่ดึงบันทึกการผลิตมา (27/12) */
+function f19AutoList(f, sd, sh, key = 'did'){
+  const c = f19Col(key), wk = myRole().id==='sh' && window.shWork ? window.shWork(sd+'|'+sh.id)[key] : [];
+  const auto = [...wk, ...(key==='did' && now() >= covAt(sd+'|'+sh.id) ? f19Auto(sd, sh) : [])], by = Object.fromEntries(auto.map(a=>[a.k, a]));
+  (f[key] || []).forEach(r=>{ if (!r.auto) return; if (by[r.auto]) r[c] = by[r.auto].what; else auto.push({ k:r.auto, what:r[c] }); });
   return auto;
 }
-function f19AutoSet(f, auto, on){
-  const man = (f.did || []).filter(r=>!r.auto);
-  f.did = [...auto.filter(a=>on.has(a.k)).map(a=>({ what:a.what, auto:a.k })), ...(man.length ? man : [{}])];
+function f19AutoSet(f, auto, on, key = 'did'){
+  const man = (f[key] || []).filter(r=>!r.auto);
+  f[key] = [...auto.filter(a=>on.has(a.k)).map(a=>({ [f19Col(key)]:a.what, auto:a.k })), ...(man.length ? man : [{}])];
 }
 const f19Get = (o, p) => p.split('.').reduce((a, k)=>a==null ? a : a[k], o);
 function f19Set(o, p, v){ const ks = p.split('.'), last = ks.pop(); const t = ks.reduce((a, k)=>(a[k] = a[k] ?? (/^\d+$/.test(k) ? {} : {})), o); t[last] = v; }
@@ -261,7 +296,6 @@ function f19Set(o, p, v){ const ks = p.split('.'), last = ks.pop(); const t = ks
 const handOwnLbl = picked => picked ? 'เขียนเพิ่มเอง (ถ้ามี)' : 'เขียนเองอย่างน้อย 1 รายการ <span class="req">*</span>';
 function f19Missing(f){
   const m = [];
-  if (hLateOn && !String(f.lateWhy||'').trim()) m.push('lateWhy');
   /* แต่ละตอนต้องมีอย่างน้อย 1 รายการ (ติ๊กจากที่ระบบดึง หรือเขียนเอง) เพื่อให้กะถัดไปมีข้อมูล · ช่องเขียนเองที่ว่างไม่นับ (พนักงาน/หัวหน้างานกฎเดียวกัน 23/12) */
   const need = (key, c) => { const L = f[key] || [{}]; if (L.some(r=>String(r[c]||'').trim())) return; m.push(`${key}.${Math.max(0, L.findIndex(r=>!r.auto && !r.sys))}.${c}`); };
   need('did', 'what');
@@ -269,32 +303,41 @@ function f19Missing(f){
   return m;
 }
 function renderHand(){
-  const op = lateRole(); if (myRole().id==='hd'){ hPin = ''; renderHandHist(); return handBadge(); }   /* หัวหน้าแผนกไม่มีกะ: ดูประวัติอย่างเดียว */
+  const op = lateRole(), two = () => { if (['sh','hd'].includes(myRole().id) && !hPin && !hhDoc && !hcDoc){ const t = $('#v-hand .hhtop') || $('#v-hand .hhtabs'); t ? t.insertAdjacentHTML('afterend', twoCard()) : $('#v-hand').insertAdjacentHTML('afterbegin', twoCard()); } };   /* การ์ดใช้กะ 4-5 */
+  if (myRole().id==='hd'){ hPin = ''; renderHandHist(); two(); return handBadge(); }   /* หัวหน้าแผนกไม่มีกะ: ดูประวัติอย่างเดียว */
   if (!op) hHist = false;   /* 23/12: หัวหน้างานมีแท็บประวัติเหมือนพนักงาน */
-  if (hChk && lateRole() && !hPin){ hLateMode = false; hChk==='todo' ? renderHandTodo() : renderHandCheck(); return handBadge(); }
-  if (hHist && !hPin){ hLateMode = false; renderHandHist(); return handBadge(); }
+  if (hChk && lateRole() && !hPin){ hLateMode = false; hChk==='todo' ? renderHandTodo() : renderHandCheck(); two(); return handBadge(); }
+  if (hHist && !hPin){ hLateMode = false; renderHandHist(); two(); return handBadge(); }
   renderHandBody(); renderHandBar(); handBadge(); if (lateRole()) $('#v-hand').insertAdjacentHTML('beforeend', handDemoRow());
   if (op && !hPin) $('#v-hand').insertAdjacentHTML('afterbegin', handTabs());
+  two();
 }
 /* ---------- ประวัติการส่งรับกะ (22/12): พนักงาน = แท็บบนหน้าส่งกะ · ออฟฟิศ = แฟ้ม F-FR-19 ในคลังเอกสาร (renderArch) ดูอย่างเดียว · อ่านจาก store.hand ทุกใบที่ส่งแล้ว ---------- */
 let hHist = false, hhF = 'all', hhN = 7, hhPick = '';   /* hhN = จำนวนวันที่แสดง · hhPick = วัน/เดือน/ช่วงที่เลือกในปฏิทิน (ทุกบทบาท) */
-const handTabs = () => `<div class="hhtabs" role="tablist">${[[0,'ส่งกะ / รับกะ'],[1,'ประวัติการส่งรับกะ']].map(([v,t])=>`<button type="button" role="tab" data-srtab="${v}" aria-selected="${!hChk && !!v===hHist}" class="${!hChk && !!v===hHist ? 'on' : ''}">${t}</button>${v ? '' : hcTab()}`).join('')}</div>`;
+const handTabs = () => `<div class="hhtabs" role="tablist">${[[0,'กะของฉัน'],[1,'ประวัติกะ']].map(([v,t])=>`<button type="button" role="tab" data-srtab="${v}" aria-selected="${!hChk && !!v===hHist}" class="${!hChk && !!v===hHist ? 'on' : ''}">${t}</button>${v ? '' : hcTab()}`).join('')}</div>`;
 /* ประวัติ (23/12): พนักงานเห็นเฉพาะของพนักงาน · หัวหน้างานและหัวหน้าแผนกสลับดู พนักงาน / หัวหน้างาน ได้ (อ่านอย่างเดียว) */
 const hhTwo = () => ['sh','hd'].includes(myRole().id);
 let hhDoc = '';   /* ใบที่เปิดดูอย่างเดียวจากประวัติ 'วันผลิต|กะ' */
+/* หัวเรื่องประวัติกะของหัวหน้าแผนก (27/12 ผู้ใช้สั่ง): หน้าตาเดียวกับแฟ้มส่งรับกะของพนักงานสำนักงาน · ย้อนกลับ = หน้าที่เปิดมาก่อน ไม่มี = หน้าแรกของบทบาท */
+let handFrom = '';
+const hhHead = H => { const ks = Object.keys(H).filter(k=>H[k].at); return `<button type="button" class="dvback" data-hhfrom title="กลับ" aria-label="กลับ">${AR_SVG('<path d="M15 6l-6 6 6 6"/>', 2, 20)}</button><div><h2>ประวัติกะ</h2><small>${AR_HAND.code} · ${HH_WHO[hhWho]} · ทั้งหมด ${ks.length} ใบ · รับกะแล้ว ${ks.filter(k=>H[k].recvBy).length} ใบ</small></div>`; };
+document.addEventListener('click', e=>{ if (!e.target.closest || !e.target.closest('[data-hhfrom]')) return;
+  const vs = myRole().views; setView(handFrom && handFrom!=='hand' && canView(handFrom) ? handFrom : vs.find(x=>x!=='hand') || vs[0]); });
 function renderHandHist(){
   const v = $('#v-hand'), H = hhSrc(), tabs = lateRole() ? handTabs() : '';
   if (hhDoc && (H[hhDoc] || {}).at){ v.innerHTML = `<div class="hhro">${handRO(H, hhDoc, 'data-hhback')}</div>`; return; }
   hhDoc = '';
   const sw = hhTwo() ? `<div class="seg asw" role="group" aria-label="เลือกดูของใคร">${Object.entries(HH_WHO).map(([w, t])=>`<button type="button" data-hhwho="${w}" aria-pressed="${w===hhWho}" class="${w===hhWho ? 'on' : ''}">${t}</button>`).join('')}</div>` : '';
-  v.innerHTML = (sw ? `<div class="hhtop">${tabs}${sw}</div>` : tabs) + handHistCard();
+  v.innerHTML = (sw ? `<div class="hhtop${tabs ? '' : ' ahd'}">${tabs || hhHead(H)}${sw}</div>` : tabs) + handHistCard();
 }
 /* ใบส่งกะแบบดูอย่างเดียว + ปุ่มกลับ (คลังเอกสารออฟฟิศ · ประวัติของหัวหน้างาน / หัวหน้าแผนก) */
 function handRO(H, k, back){
-  const [d, sid] = k.split('|'), sh = SHIFTS.find(x=>x.id===sid), ho = H[k], f0 = ho.f19 || f19New(), keep = (a, t) => { const r = (a || []).filter(t); return r.length ? r : [{}]; };
+  const [d, sid] = k.split('|'), sh = SH_ALL.find(x=>x.id===sid), ho = H[k], f0 = ho.f19 || f19New(), keep = (a, t) => { const r = (a || []).filter(t); return r.length ? r : [{}]; };
   const f = { ...f0, p5:keep(f0.p5, r=>r.topic), did:keep(f0.did, r=>r.what), p1:keep(f0.p1, r=>r.t||r.cause||r.fix) }, t = iso => iso ? new Date(iso).toTimeString().slice(0,5)+' น.' : '–';
-  return `<div class="ahd"><button type="button" class="dvback" ${back} title="กลับ" aria-label="กลับ">${AR_SVG('<path d="M15 6l-6 6 6 6"/>', 2, 20)}</button><div><h2>${esc(sh.name)} · ${fmtDate(d)}</h2><small>${AR_HAND.code} · ${HH_WHO[hhWho]} · ${ho.recvBy ? `รับกะแล้วโดย ${esc(ho.recvBy)}` : hcTx(ho, hhNow())}${ho.chk ? ` · ${ho.chk.st==='ok' ? 'ตรวจผ่านโดย' : 'ตรวจไม่ผ่านโดย'} ${esc(ho.chk.by)}${ho.chk.note ? ' ('+esc(ho.chk.note)+')' : ''}` : ''}${ho.late ? ` · ส่งย้อนหลัง${ho.lateWhy ? ' ('+esc(ho.lateWhy)+')' : ''}` : ''}</small></div></div>${f19Paper(f, ho, d, sh, t)}`;
+  return `<div class="ahd">${back ? `<button type="button" class="dvback" ${back} title="กลับ" aria-label="กลับ">${AR_SVG('<path d="M15 6l-6 6 6 6"/>', 2, 20)}</button>` : ''}<div><h2>${esc(sh.name)} · ${fmtDate(d)}</h2><small>${AR_HAND.code} · ${HH_WHO[hhWho]}${covOf(k, hhWho) ? ` · ควบกะโดย ${esc(covOf(k, hhWho).by)}${covOf(k, hhWho).note ? ` (${esc(covOf(k, hhWho).note)})` : ''}` : ''} · ${ho.recvBy ? `รับกะแล้วโดย ${esc(ho.recvBy)}` : hcTx(ho, hhNow())}${ho.chk ? ` · ${ho.chk.st==='ok' ? 'ตรวจผ่านโดย' : 'ตรวจไม่ผ่านโดย'} ${esc(ho.chk.by)}${ho.chk.note ? ' ('+esc(ho.chk.note)+')' : ''}` : ''}</small></div></div>${f19Paper(f, ho, d, sh, t, covDoc(k, hhWho, ho))}${hcAskHist(k, hhWho)}`;
 }
+/* ใบในหน้าส่งกะ / รับกะ (26/12): หัวเรื่อง + เอกสาร แบบเดียวกับหน้าตรวจส่งกะ · ใช้ทั้งพนักงานและหัวหน้างาน */
+function handSheet(k, back){ const w = hhWho; hhWho = hcMine(); const h = handRO(HD(), k, back); hhWho = w; return h; }
 const hhRender = () => myRole().id==='ad' ? renderArch() : renderHand();
 /* ออฟฟิศเลือกดูได้ 2 ชุด (22/12): op = พนักงาน (store.hand) · sh = หัวหน้างาน (store.hvHand ของ head.js · โครงสร้างเดียวกัน อ่านอย่างเดียว) */
 let hhWho = 'op';
@@ -304,32 +347,39 @@ const HH_WHO = { op:'พนักงาน', sh:'หัวหน้างาน'
 const hhAck = k => (store.handAck || {})[(hhNow()==='sh' ? 'sh:' : '')+k];
 /* แบบรายวัน (22/12 ออกแบบใหม่): 1 วันผลิต = 1 แถว · 3 ช่อง เช้า/บ่าย/ดึก → เห็นทันทีว่ากะไหนรอรับ ส่งย้อนหลัง หรือไม่ได้ส่ง */
 function handHistCard(){
-  const ad = myRole().id==='ad', H = hhSrc(), c = curSlot(), ci = SHIFTS.indexOf(shiftOf(c.hour));
-  const stOf = k => { const h = H[k] || {}, [d, sid] = k.split('|'); if (h.at) return !h.recvBy ? 'wait' : 'ok'; if (hhAck(k)) return 'take';
-    const past = d < c.date || (d===c.date && SHIFTS.findIndex(x=>x.id===sid) < ci); return !past ? 'todo' : handWorked(k, H) ? 'miss' : 'none'; };
+  const ad = myRole().id==='ad', H = hhSrc(), c = curSlot(), w = hhNow(), LS = d => shiftsFor(d, w), ci = LS(c.date).indexOf(shiftOf(c.hour, c.date, w)), cvOf = k => covOf(k, w);
+  /* ยังไม่ถึงเวลากะ = ไม่มีข้อมูล (27/12 ผู้ใช้สั่ง) ยกเว้นส่งใบแล้วจริง หรือควบกะถัดจากกะตอนนี้ไว้ */
+  const nxNow = nextKeyOf(covNowK(w), w), ahead = k => { const h = H[k] || {}; return now() < covAt(k) && k!==nxNow && !(h.at && new Date(h.at) <= now()); };
+  const stOf = k => { const h = H[k] || {}, [d, sid] = k.split('|'); if (ahead(k)) return 'todo'; if (h.at) return !h.recvBy ? 'wait' : 'ok'; if (cvOf(k)) return 'cov'; if (hhAck(k)) return 'take';
+    const past = d < c.date || (d===c.date && LS(d).findIndex(x=>x.id===sid) < ci); return past ? 'miss' : d===c.date && LS(d)[ci].id===sid ? 'now' : 'todo'; };   /* ทุกกะที่ถึงเวลาแล้วต้องมีข้อมูล: ไม่มีใบ = รอส่งกะ (27/12 ผู้ใช้สั่ง) */
   const sp = hhNow()==='sh', acks = Object.keys(store.handAck || {}).filter(k=>k.startsWith('sh:')===sp).map(k=>k.replace('sh:', ''));
-  const all = [...new Set([...Object.keys(H).filter(k=>H[k].at), ...acks].map(k=>k.split('|')[0]))].sort().reverse();
-  const dates = all.filter(d=>pickHit(d, hhPick)), keys = dates.flatMap(d=>SHIFTS.map(x=>d+'|'+x.id));
-  const FL = [['all','ทั้งหมด',k=>!!(H[k] || {}).at || stOf(k)==='take'], ad ? ['wait','ยังไม่รับกะ',k=>stOf(k)==='wait'] : ['ok','รับกะ',k=>['ok','take'].includes(stOf(k))], ['late',ad ? 'ส่งย้อนหลัง' : 'ส่งกะย้อนหลัง',k=>!!(H[k] || {}).at && !!H[k].late], ['miss','ไม่ได้ส่งกะ',k=>['miss','take'].includes(stOf(k))]];
-  if (!FL.some(f=>f[0]===hhF)) hhF = 'all'; const hit = FL.find(f=>f[0]===hhF)[2], days = dates.filter(d=>hhF==='all' || SHIFTS.some(x=>hit(d+'|'+x.id))), show = days.slice(0, hhN);
+  const all = [...new Set([...Object.keys(H).filter(k=>H[k].at), ...acks, ...Object.keys(covMap('cover', w)), ...Object.keys(hcMap('Ask', w)).filter(k=>hcAutoAt(k, w))].filter(k=>stOf(k)!=='todo').map(k=>k.split('|')[0]))].sort().reverse();
+  const dates = all.filter(d=>pickHit(d, hhPick)), keys = dates.flatMap(d=>LS(d).map(x=>d+'|'+x.id));
+  const FL = [['all','ทั้งหมด',k=>stOf(k)!=='todo'], ad ? ['wait','ยังไม่รับกะ',k=>stOf(k)==='wait'] : ['ok','รับกะ',k=>['ok','take'].includes(stOf(k))], ['cov','ควบกะ',k=>!!cvOf(k)], ['miss','รอส่งกะ',k=>['miss','take','now','cov'].includes(stOf(k)) && !hcAutoAt(k, w)]];
+  if (!FL.some(f=>f[0]===hhF)) hhF = 'all'; const hit = FL.find(f=>f[0]===hhF)[2], days = dates.filter(d=>hhF==='all' || LS(d).some(x=>hit(d+'|'+x.id))), show = days.slice(0, hhN);
   const hm = at => { const t = new Date(at); return at && !isNaN(t) ? t.toTimeString().slice(0,5) : ''; }, full = at => { const t = new Date(at); return at && !isNaN(t) ? `${fmtDate(ymd(t))} ${hm(at)} น.` : ''; };
-  /* ช่องแบบไอคอนสถานะ ใต้หัวตาราง 2 ชั้น (ผู้ใช้เลือก 22/12): บรรทัดแรก = สถานะ · บรรทัดสอง = ผู้ส่ง เวลา → ผู้รับ เวลา
-     ตารางแคบ: เหลือแค่ชื่อ ไม่แสดงเวลา (ผู้ใช้สั่งเอาเวลาท้ายสถานะออก) · ชื่อเต็ม วันเวลา เหตุผลอยู่ในใบ */
+  /* ช่องสั้น ตรงหัวตาราง ผู้ส่ง | ผู้รับ (27/12 ผู้ใช้สั่ง): ชื่อ + เวลา · ยังไม่เสร็จ = บอกสถานะแทนเวลา · รายละเอียดอื่นอยู่ในใบ */
   const fn = n => esc(String(n || '–').split(' ')[0]);
-  const IC = { ok:'<path d="M6 12.5l4 4 8-9"/>', wait:'<circle cx="12" cy="12" r="8"/><path d="M12 7.500V12l3 2"/>', miss:'<path d="M12 6.500v7M12 17.200v.1"/>', late:'<path d="M8 8H5V5M5.300 8A8 8 0 1 1 4 12.500"/>' };
-  const ico = t => `<span class="hdi ${t}"><svg viewBox="0 0 24 24" aria-hidden="true">${IC[t]}</svg></span>`;
-  const cell = (d, sh) => { const k = d+'|'+sh.id, h = H[k] || {}, st = stOf(k), off = hhF!=='all' && !hit(k) ? ' off' : '', td = (cls, body) => `<td class="hpl${off}">${esc(sh.name)}</td><td colspan="2" class="hps ${cls}${off}">${body}</td>`;
-    if (st==='none' || st==='todo') return td('hpe', st==='none' ? '<span aria-hidden="true">–</span><span class="hdsr">ไม่มีการทำงาน</span>' : sh===SHIFTS[ci] ? 'ยังไม่ส่งกะ' : 'ยังไม่ถึงกะ');
-    const ow = (USERS.find(u=>u.r===hhNow() && u.sh===sh.id) || {}).name;   /* คนประจำกะนั้น = คนที่ต้องส่งกะ */
-    if (st==='miss') return td('hcmiss', `<div class="hdc" title="ผู้ที่ไม่ได้ส่งกะ ${esc(ow || '–')}">${ico('miss')}<span class="hdx"><b>ไม่ได้ส่งกะ</b><small>${fn(ow)}<i>→</i>–</small></span></div>`);
-    if (st==='take'){ const a = hhAck(k); return td('hcmiss', `<div class="hdc" title="ผู้ที่ไม่ได้ส่งกะ ${esc(ow || '–')} · รับกะโดย ${esc(a.by)} · ${full(a.at)}">${ico('miss')}<span class="hdx"><b>ไม่มีข้อมูลการส่งกะ</b><small>${fn(ow)}<i>→</i>${fn(a.by)}<time class="hc2">${hm(a.at)}</time></small></span></div>`); }
-    const t = st==='wait' ? (hcSt(h)==='ret' ? 'miss' : 'wait') : h.late ? 'late' : 'ok', txt = st==='wait' ? hcTx(h, hhNow()) : h.late ? 'ส่งย้อนหลัง' : 'รับกะแล้ว', np = !!(h.f19 || {}).noP5;
-    return td('hc'+t, `<button type="button" class="hdc" ${ad ? `data-arhand="${k}"` : hhTwo() ? `data-hhview="${k}"` : `data-ho="view|${k}"`} aria-label="ดูบันทึกส่งกะ ${esc(sh.name)} ${fmtDate(d)} · ${txt}${np ? ' · ไม่มีงานค้าง' : ''} · ส่ง ${esc(h.by || '–')} ${full(h.at)}${h.recvBy ? ` · รับ ${esc(h.recvBy)} ${full(h.recvAt)}` : ''}${h.late ? ` · ${esc(h.lateWhy || '')}` : ''}">${ico(t)}
-      <span class="hdx"><b>${txt}${np ? '<em> · ไม่มีงานค้าง</em>' : ''}</b><small>${fn(h.by)}<time class="hc2">${hm(h.at)}</time><i>→</i>${h.recvBy ? `${fn(h.recvBy)}<time class="hc2">${hm(h.recvAt)}</time>` : 'รอคนรับ'}</small></span><svg class="hdgo" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg></button>`); };
+  const who = (lb, n, tx, cls = '', sub = '') => `<span class="hdp"><i class="hdl">${lb}</i><b>${fn(n)}</b>${sub ? `<small>${sub}</small>` : ''}${tx ? `<small class="${cls}">${tx}</small>` : ''}</span>`;
+  /* ควบแทนใคร */
+  const owOf = k => { const [d, s] = k.split('|'); return (USERS.find(u=>u.r===w && !u.off && (w==='op' ? sidOn(u, d) : u.sh)===s) || {}).name || ''; };
+  const toWho = () => '<span class="hdp"><i class="hdl">ผู้รับ</i><b class="w">รอรับกะ</b></span>';   /* ยังไม่มีคนรับ: ไม่บอกชื่อ เพราะคนรับอาจเปลี่ยน เช่น มีคนควบกะ (27/12 ผู้ใช้สั่ง) */
+  /* ส่งช้า (27/12 ผู้ใช้สั่ง): เลยเวลาหมดกะ 30 นาทีขึ้นไป เกณฑ์เดียวกับแถบเตือน */
+  const slow = k => hcLate(k, (H[k] || {}).at) >= COV_WARN ? ' <em class="r">ช้า</em>' : '';
+  const unTx = k => { const au = hcAutoAt(k, w); return au ? [hm(au)+' <em class="r">ช้า</em>', ''] : ['รอส่งกะ'+slow(k), 'w']; };   /* ตามแล้วครบ 2 ชม. = ส่งกะแล้ว ขึ้นเวลา */
+  const cell = (d, sh) => { const k = d+'|'+sh.id, h = H[k] || {}, st = stOf(k), two = !!sh.t, cv = cvOf(k), sub = cv ? `ควบแทน <em>${fn(owOf(k))}</em>` : '',
+      td = (cls, body) => `<td class="hpl">${esc(sh.name)}</td><td colspan="${two ? 3 : 2}" class="hps ${cls}">${two ? `<small class="hp45">${esc(sh.name)} ${shRange(sh)}</small>` : ''}${body}</td>`;
+    if (st==='todo') return td('hpe', 'ยังไม่ถึงกะ');
+    if (st==='cov') return td('', `<div class="hdc" title="ควบกะโดย ${esc(cv.by)} · ${full(cv.at)}${cv.note ? ' · '+esc(cv.note) : ''}">${who('ผู้ส่ง', cv.by, ...unTx(k), sub)}${toWho()}</div>`);
+    const pk = covPrevK(k, w), ow = (H[pk] || {}).recvBy || (hhAck(pk) || {}).by || hcOwner(sh.id, w, d);   /* คนที่ต้องส่ง: คนที่รับกะต่อมาจริง ถ้าไม่มี = คนประจำกะ */
+    if (st==='miss' || st==='now') return td('', `<div class="hdc" title="รอส่งกะ ${esc(ow || '–')}">${who('ผู้ส่ง', ow, ...unTx(k))}${toWho()}</div>`);
+    if (st==='take'){ const a = hhAck(k); return td('', `<div class="hdc" title="รอส่งกะ ${esc(ow || '–')} · รับกะโดย ${esc(a.by)} · ${full(a.at)}">${who('ผู้ส่ง', ow, ...unTx(k))}${who('ผู้รับ', a.by, hm(a.at))}</div>`); }
+    const txt = st==='wait' ? hcTx(h, hhNow()) : 'รับกะแล้ว', np = !!(h.f19 || {}).noP5, ck = st==='wait' ? { wait:'รอตรวจ', ret:'ตรวจไม่ผ่าน' }[hcSt(h)] : '';
+    return td('', `<button type="button" class="hdc" ${ad ? `data-arhand="${k}"` : hhTwo() ? `data-hhview="${k}"` : `data-ho="view|${k}"`} aria-label="ดูบันทึกส่งกะ ${esc(sh.name)} ${fmtDate(d)} · ${cv ? `ควบกะแทน ${esc(owOf(k))} · ` : ''}${txt}${np ? ' · ไม่มีงานค้าง' : ''} · ส่ง${slow(k) ? 'ช้า' : ''} ${esc(h.by || '–')} ${full(h.at)}${h.recvBy ? ` · รับ ${esc(h.recvBy)} ${full(h.recvAt)}` : ''}">${who('ผู้ส่ง', h.by, hm(h.at)+slow(k)+(ck ? ` <em class="${hcSt(h)==='ret' ? 'r' : 'w'}">${ck}</em>` : ''), '', sub)}${h.recvBy ? who('ผู้รับ', h.recvBy, hm(h.recvAt)) : toWho()}</button>`); };
   return `<div class="card hhcard"><div class="hhf"><div class="seg hhs" role="group" aria-label="กรองตามสถานะ">${FL.map(([k,t,f])=>{ const n = keys.filter(f).length; return `<button type="button" data-srflt="${k}" aria-pressed="${k===hhF}" class="${k===hhF ? 'on' : ''}">${t} <i>${n}</i></button>`; }).join('')}</div><div class="hhp">${dayBox('srPick', hhPick, all, c.date)}${clrBtn('sr', '', hhPick)}</div></div>
     ${show.length ? `<div class="hpq"><table class="hpt"><thead><tr><th rowspan="2" class="hpd">วันผลิต</th>${SHIFTS.map(x=>`<th colspan="2" class="hps">${esc(x.name)}<small>${shRange(x)}</small></th>`).join('')}</tr><tr class="sub">${SHIFTS.map(()=>'<th class="hps">ผู้ส่ง</th><th class="hpr">ผู้รับ</th>').join('')}</tr></thead>
-      <tbody>${show.map(d=>`<tr><td class="hpd">${fmtDate(d)}${d===c.date ? '<small>วันนี้</small>' : ''}</td>${SHIFTS.map(x=>cell(d, x)).join('')}</tr>`).join('')}</tbody></table></div>`
-      : `<p class="muted" style="margin:0;padding:40px;text-align:center;border-top:1px solid var(--line-soft)">${{ ok:'ยังไม่มีใบที่รับกะแล้ว', wait:'ไม่มีบันทึกที่รอรับกะ', late:'ไม่มีใบที่ส่งย้อนหลัง', miss:'ส่งกะครบทุกกะ' }[hhF] || (all.length ? 'ไม่มีประวัติในช่วงที่เลือก' : 'ยังไม่มีประวัติการส่งรับกะ')}</p>`}
+      <tbody>${show.map(d=>`<tr><td class="hpd">${fmtDate(d)}${d===c.date ? '<small>วันนี้</small>' : ''}</td>${LS(d).map(x=>cell(d, x)).join('')}</tr>`).join('')}</tbody></table></div>`
+      : `<p class="muted" style="margin:0;padding:40px;text-align:center;border-top:1px solid var(--line-soft)">${{ ok:'ยังไม่มีใบที่รับกะแล้ว', wait:'ไม่มีบันทึกที่รอรับกะ', miss:'ส่งกะครบทุกกะ', cov:'ยังไม่มีการควบกะ' }[hhF] || (all.length ? 'ไม่มีประวัติในช่วงที่เลือก' : 'ยังไม่มีประวัติกะ')}</p>`}
     ${days.length > show.length ? `<div class="hhmore"><button type="button" class="btn" data-srmore>ดูวันก่อนหน้า (อีก ${days.length - show.length} วัน)</button></div>` : ''}</div>`;
 }
 document.addEventListener('click', e=>{ if (!e.target.closest) return;
@@ -342,7 +392,7 @@ document.addEventListener('click', e=>{ if (!e.target.closest) return;
 });
 document.addEventListener('change', e=>{ if (e.target.id==='srPick'){ hhPick = e.target.value; hhN = 7; hhRender(); } });
 DPX.sr = () => { hhPick = ''; hhN = 7; hhRender(); };
-/* เดโม: ใบส่งรับกะของ 3 วันก่อน (ใส่ครั้งเดียว · ไม่ทับใบที่มีอยู่) ให้หน้าประวัติมีข้อมูล · มี 1 ใบส่งย้อนหลัง */
+/* เดโม: ใบส่งรับกะของ 3 วันก่อน (ใส่ครั้งเดียว · ไม่ทับใบที่มีอยู่) ให้หน้าประวัติมีข้อมูล */
 function seedHandHist(w = 'op'){   /* w = 'sh': ใบของหัวหน้างาน (เรียกหลัง initExt เพราะ head.js ตั้งต้น store.hvHand ตอนนั้น) */
   const sp = w==='sh', flag = sp ? 'shHandHistV' : 'handHistV'; if (store[flag]) return;
   const H = sp ? (store.hvHand = store.hvHand || {}) : store.hand, ops = SHIFTS.map(s=>USERS.find(u=>u.r===w && u.sh===s.id)); if (ops.some(u=>!u)) return;
@@ -350,31 +400,33 @@ function seedHandHist(w = 'op'){   /* w = 'sh': ใบของหัวหน�
   const iso = (d, m) => { const t = new Date(d); t.setMinutes(t.getMinutes()+m); return ymd(t)+'T'+t.toTimeString().slice(0,8); };
   for (let i = 1; i <= 3; i++) SHIFTS.forEach((sh, n)=>{ const t = new Date(curSlot().date+'T00:00:00'); t.setDate(t.getDate()-i); const d = ymd(t), k = d+'|'+sh.id;
     if (H[k]) return; const end = new Date(`${calDate(d, sh.hours[7])}T${sh.hours[7]}:00`); end.setHours(end.getHours()+1);
-    const f = demoF19(), late = i===2 && sh.id===(sp ? 'C' : 'B'), a = P5[(i*3+n) % 4], b = P5[(i*3+n+1) % 4]; f.p5 = [{ topic:a }, { topic:b }]; if (sp) f.did = [{ what:'ตรวจทานบันทึกการผลิตครบ 8 ชั่วโมง' }, { what:'ส่งเอกสาร WIP1 ให้พนักงานสำนักงาน' }]; if (late) f.lateWhy = 'ลืมกดส่งก่อนออกกะ';
-    H[k] = { f19:f, by:ops[n].name, byRole:ops[n].role, at:iso(end, late ? 95 : -(4+i+n)), note:a+' · '+b, recvBy:ops[(n+1) % 3].name, recvAt:iso(end, late ? 110 : 3+i+n), ...(late ? { late:1, lateWhy:f.lateWhy } : {}) }; });
+    const f = demoF19(), a = P5[(i*3+n) % 4], b = P5[(i*3+n+1) % 4]; f.p5 = [{ topic:a }, { topic:b }]; if (sp) f.did = [{ what:'ตรวจทานบันทึกการผลิตครบ 8 ชั่วโมง' }, { what:'ส่งเอกสาร WIP1 ให้พนักงานสำนักงาน' }];
+    H[k] = { f19:f, by:ops[n].name, byRole:ops[n].role, at:iso(end, -(4+i+n)), note:a+' · '+b, recvBy:ops[(n+1) % 3].name, recvAt:iso(end, 3+i+n) }; });
   store[flag] = 1; save();
 }
-let hLateOn = false;   /* ฟอร์มที่เปิดอยู่เป็นการส่งกะย้อนหลัง */
 function renderHandBody(){
-  const el = $('#v-hand'), { date, hour } = handSlot(), cs = shiftOf(hour), p = prevShift(date, cs.id), role = myRole().id;
+  const el = $('#v-hand'), { date, hour } = handSlot(), cs = shiftOf(hour, date), p = prevShift(date, cs.id), role = myRole().id;
   const curK = date+'|'+cs.id, prevK = p.date+'|'+p.sh.id;
   /* เลือกกะอัตโนมัติตามเวลาจริง: ถ้ากะก่อนส่งมาแล้วยังไม่รับ → รับกะก่อน, ไม่งั้น → บันทึกส่งกะของกะปัจจุบัน */
   const pv = store.hand[prevK] || {}, cv = store.hand[curK] || {}, mine = me().sh || '';
-  const nx = SHIFTS[(SHIFTS.findIndex(x=>x.id===cs.id)+1) % SHIFTS.length];
+  const nxK = nextKeyOf(curK), nx = shById(nxK.split('|')[1]);
   const inc = lateRole() ? handIncLate() : '';
+  const due = covDue(); if (due && !hPin){ hPin = due; hLateMode = true; }   /* ต้องส่งใบนี้ก่อน: เปิดฟอร์มให้เลย */
   if (!hPin || !lateRole()) hLateMode = false;
   if (hPin) hSel = hPin;
   else if (role==='hd') hSel = cv.at && !cv.hdBy ? curK : prevK;
-  else if (lateRole() && mine && mine!==cs.id) hSel = cv.at && !cv.recvBy && hcPass(cv) && mine===nx.id ? curK : inc || curK;   /* พนักงานกะอื่น: กะถัดไปมาถึงก่อนเวลา → รับกะ */
+  else if (lateRole() && mine && !handOwnK(curK)) hSel = cv.at && !cv.recvBy && hcPass(cv) && handOwnK(nxK) ? curK : inc || curK;   /* พนักงานกะอื่น: กะถัดไปมาถึงก่อนเวลา → รับกะ */
   else hSel = pv.at && !pv.recvBy && hcPass(pv) ? prevK : inc || curK;
-  const [sd, sid] = hSel.split('|'), sh = SHIFTS.find(x=>x.id===sid), ho = store.hand[hSel] || {}, f = ho.f19 || f19New();
+  const [sd, sid] = hSel.split('|'), sh = SH_ALL.find(x=>x.id===sid), ho = store.hand[hSel] || {}, f = ho.f19 || f19New();
   if (ho.f19 && !hTrim.has(hSel)){ hTrim.add(hSel); const k = f.p5.filter(r=>r.topic); f.p5 = k.length ? k : [{}]; const kd = (f.did||[]).filter(r=>r.what); f.did = kd.length ? kd : [{}]; const k1 = f.p1.filter(r=>r.t||r.cause||r.fix); f.p1 = k1.length ? k1 : [{}]; }
   const isCur = hSel===curK, sent = !!ho.at, recv = !!ho.recvBy;
-  const notMine = lateRole() && mine && mine!==cs.id;   /* พนักงานที่ไม่ได้อยู่กะปัจจุบัน */
-  const isOp = lateRole(), rvN = HC_BY[hcMine()], cst = isOp ? hcSt(ho) : '', reEdit = isOp && cst==='ret' && mine===sid;   /* ตรวจผ่านแล้วแก้ไม่ได้ · ตรวจไม่ผ่าน = แก้แล้วส่งใหม่ */
-  const lateForm = hLateOn = lateRole() && cst!=='ok' && !isCur && mine===sid && !recv && (sent ? !!ho.late : hLateMode);   /* ส่งกะย้อนหลัง: คนของกะนั้นเท่านั้น */
-  const canEdit = lateForm || reEdit || (isCur && !recv && cst!=='ok' && (role==='op' || role==='sh') && !notMine);
-  const canRecv = sent && !recv && hcPass(ho) && (role==='op' || role==='sh') && (isCur ? mine===nx.id : (!mine || mine===nextShId(sid)));
+  const notMine = lateRole() && mine && !handOwnK(curK), ownSel = handOwnK(hSel);   /* พนักงานที่ไม่ได้อยู่กะปัจจุบัน */
+  const isOp = lateRole(), rvN = HC_BY[hcMine()], cst = !isOp ? '' : rvN ? hcSt(ho) : ho.recvBy ? 'ok' : '', reEdit = isOp && cst==='ret' && ownSel;   /* ตรวจผ่านแล้วแก้ไม่ได้ · ตรวจไม่ผ่าน = แก้แล้วส่งใหม่ */
+  const lateForm = lateRole() && cst!=='ok' && !isCur && ownSel && !recv && !sent && hLateMode;   /* กะที่จบแล้วยังไม่ส่ง: คนของกะนั้นเท่านั้น */
+  const early = isCur && sent && cst!=='ret' && covMine(nxK) && now() < covAt(nxK);   /* ควบกะถัดไปไว้แล้ว แต่ยังไม่ถึงเวลา: ดูอย่างเดียว */
+  const hold = isOp && !!rvN && cst==='wait';   /* ส่งแล้วรอตรวจ = แสดงเป็นเอกสาร แก้ไม่ได้ (27/12 ผู้ใช้สั่ง) */
+  const canEdit = !early && !hold && (lateForm || reEdit || (isCur && !recv && cst!=='ok' && (role==='op' || role==='sh') && !notMine));
+  const canRecv = sent && !recv && hcPass(ho) && (role==='op' || role==='sh') && (!mine || handOwnK(nextKeyOf(hSel))) && !(ho.by===me().name && now() < covAt(nextKeyOf(hSel)));   /* ใบที่ตัวเองส่ง: รับเองได้เมื่อถึงเวลากะประจำของตัวเองเท่านั้น */
   const canHd = role==='hd' && sent && !ho.hdBy;
   const dis = canEdit ? '' : 'disabled', miss = hTry && canEdit ? new Set(f19Missing(f)) : new Set();
   const er = p => miss.has(p) ? 'err' : '';
@@ -387,57 +439,54 @@ function renderHandBody(){
   const t = iso => iso ? new Date(iso).toTimeString().slice(0,5)+' น.' : '–';
   const keys = Object.keys(store.hand).filter(k=>store.hand[k].at).sort().reverse();
   const opts = [...new Set([curK, prevK, ...keys])].sort().reverse();
-  const shLbl = k => { const [d, i] = k.split('|'), x = SHIFTS.find(y=>y.id===i); return `${fmtDate(d)} · ${x.name}`; };
-  const stLbl = h => isOp ? hcTx(h, hcMine()) : !h || !h.at ? 'ยังไม่ส่งกะ' : !h.recvBy ? (h.late ? 'ส่งย้อนหลัง · รอรับกะ' : 'ส่งแล้ว · รอรับกะ') : 'รับกะแล้ว';
-  const msg = hPin ? `กำลังดูบันทึกส่งกะ · <b>${shLbl(hSel)}</b> — ${stLbl(store.hand[hSel])}`
+  const shLbl = k => { const [d, i] = k.split('|'), x = SH_ALL.find(y=>y.id===i); return `${fmtDate(d)} · ${x.name}`; };
+  const stLbl = h => isOp ? hcTx(h, hcMine()) : !h || !h.at ? 'รอส่งกะ' : !h.recvBy ? 'ส่งแล้ว · รอรับกะ' : 'รับกะแล้ว';
+  const msg = hLateMode ? `ส่งกะ · <b>${shLbl(hSel)}</b>` : hPin ? `กำลังดูบันทึกส่งกะ · <b>${shLbl(hSel)}</b> — ${stLbl(store.hand[hSel])}`
     : role==='hd' ? `บันทึกส่งกะล่าสุด · <b>${shLbl(hSel)}</b> — ${stLbl(store.hand[hSel])}`
     : hSel===prevK ? `<b>${esc(p.sh.name)} ${shRange(p.sh)}</b> ส่งกะมาให้คุณแล้ว · อ่านแล้วกด <b>รับกะ</b> ด้านล่าง จากนั้นระบบจะเปิดบันทึกส่งกะของกะคุณให้`
     : cv.at ? `ส่งกะของ <b>${esc(cs.name)} ${shRange(cs)}</b> แล้ว`
     : `บันทึกส่งกะของ <b>${esc(cs.name)} ${shRange(cs)}</b> (ตามเวลาปัจจุบัน) · กรอกแล้วกด <b>ส่งกะ</b> ระบบจะส่งต่อให้ <b>${esc(nx.name)} ${shRange(nx)}</b>`;
-  const lateOpt = k => { const h = store.hand[k] || {}; return h.at ? (h.late ? 'ส่งย้อนหลังแล้ว' : 'ส่งแล้ว') : handWorked(k) ? 'ยังไม่ได้ส่ง' : 'ไม่มีบันทึกการผลิต'; };
-  const daySel = `<select id="hLateDay" aria-label="เลือกวันผลิต">${handOwnPast().map(k=>`<option value="${k}" ${k===hSel ? 'selected' : ''}>${fmtDate(k.split('|')[0])} · ${lateOpt(k)}</option>`).join('')}</select>`, backBtn = '<button type="button" class="btn hlbk" data-hback title="กลับ" aria-label="กลับ"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>';
-  const lateTop = !hLateMode ? '' : sent ? `<div class="card hlate done"><div class="hlh">${backBtn}<div><h2>ส่งกะย้อนหลัง</h2><small>${esc(sh.name)} ${shRange(sh)}</small></div><label class="hlday">วันผลิต${daySel}</label></div>
-      <dl class="hlinf" role="status"><div><dt>สถานะ</dt><dd class="${recv || cst==='ok' ? 'ok' : cst==='ret' ? 'ret' : 'wait'}">${recv ? `รับกะแล้ว โดย ${esc(ho.recvBy)}` : cst==='ret' ? `${rvN}ตรวจไม่ผ่าน` : cst==='wait' ? `ส่งแล้ว รอ${rvN}ตรวจ` : cst==='ok' ? 'ตรวจผ่านแล้ว รอกะถัดไปรับกะ' : 'ส่งแล้ว รอกะถัดไปรับกะ'}</dd></div><div><dt>ส่งเมื่อ</dt><dd>${fmtDate(ho.at.slice(0,10))} ${t(ho.at)}</dd></div>${ho.late ? `<div><dt>เหตุผลที่ส่งย้อนหลัง</dt><dd>${esc(ho.lateWhy || '–')}</dd></div>` : ''}</dl></div>`
-    : `<div class="card hlate ${er('lateWhy')}"><div class="hlh">${backBtn}<div><h2>ส่งกะย้อนหลัง</h2><small>${esc(sh.name)} ${shRange(sh)} · เลือกวันที่ลืมส่ง ใส่เหตุผล แล้วกดส่งกะด้านล่าง</small></div></div>
-      <div class="hlf"><label>วันผลิต${daySel}</label><label>เหตุผลที่ส่งย้อนหลัง <span class="req">*</span><input id="hLateWhy" data-hf="lateWhy" value="${esc(f.lateWhy || '')}" placeholder="เช่น ลืมกดส่งก่อนออกกะ"></label></div></div>`;
-  const top = '<div id="handBar"></div>' + (hLateMode ? lateTop : hPin ? `<div class="hbar hbk"><button type="button" class="dvback" data-hback title="${hHist ? 'กลับไปประวัติ' : 'กลับไปกะปัจจุบัน'}" aria-label="${hHist ? 'กลับไปประวัติ' : 'กลับไปกะปัจจุบัน'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span>${msg}</span></div>` : '');
+  const top = '<div id="handBar"></div>' + (hPin && hSel!==due ? `<div class="hbar hbk"><button type="button" class="dvback" data-hback title="${hHist ? 'กลับไปประวัติ' : 'กลับไปกะปัจจุบัน'}" aria-label="${hHist ? 'กลับไปประวัติ' : 'กลับไปกะปัจจุบัน'}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span>${msg}</span></div>` : '');
+  { const hk = !hPin && covHeld(), hp = hk && covHold(hk);   /* ควบกะไว้: ส่งใบกะก่อนก่อน (ใบของกะนี้ = ใช้ฟอร์มปกติ) */
+    if (hk && hp!==curK){ el.innerHTML = covWaitCard(hp); return; } }
   { const gk = !hPin && isCur && handGate(); if (gk){ el.innerHTML = top + handGateCard(gk); return; } }
-  if (notMine && isCur && !canRecv){ const ms = SHIFTS.find(x=>x.id===mine);
-    el.innerHTML = top + `<div class="card hnone"><h3 style="margin:0 0 6px">ตอนนี้เป็น${esc(cs.name)} ${shRange(cs)} · กะของคุณคือ${esc(ms.name)} ${shRange(ms)}</h3><p class="muted" style="margin:0">${mine!==nx.id ? `ยังไม่ถึงกะของคุณ · บันทึกส่งกะจะขึ้นให้รับเมื่อ${esc(SHIFTS[(SHIFTS.indexOf(ms)+2) % 3].name)}กดส่งกะ` : recv ? `คุณรับกะจาก${esc(cs.name)}แล้ว · ฟอร์มส่งกะของคุณจะเปิดเมื่อถึงเวลา${esc(ms.name)}` : `${esc(cs.name)}ยังไม่ได้กดส่งกะ · เมื่อส่งแล้ว บันทึกจะขึ้นที่นี่ให้คุณรับกะ`}</p>${handLateBtn()}</div>`; return; }
-  if (!isCur && !sent && !lateForm){ el.innerHTML = top + `<div class="card" style="padding:40px;text-align:center"><h3 style="margin:0 0 6px">${esc(sh.name)} ${fmtDate(sd)} ยังไม่ได้ส่งกะ</h3><p class="muted" style="margin:0">เมื่อกะนั้นกดส่งกะ บันทึกส่งมอบงานจะขึ้นที่นี่ให้รับกะ</p></div>`; return; }
+  if (notMine && isCur && !canRecv && covOf(curK)){ el.innerHTML = top + covViewCard(curK); return; }
+  if (notMine && isCur && !canRecv){ const wh = covWho(curK); el.innerHTML = top + covCard({ t:covNowTx(curK), by:wh && wh.by, act:wh ? wh.t+'นี้' : '', s:wh ? '' : covMyTx() }); return; }
+  if (!isCur && !sent && !lateForm){ el.innerHTML = top + `<div class="card" style="padding:40px;text-align:center"><h3 style="margin:0 0 6px">${esc(sh.name)} ${fmtDate(sd)}</h3><p style="margin:0">รอส่งกะ</p></div>`; return; }
   const rows = (key, cols) => `${f[key].map((r, i)=>`<tr><td class="n">${i+1}</td>${cols.map(([c, ph, type])=>`<td>${inp(key+'.'+i+'.'+c, ph, type)}</td>`).join('')}${canEdit ? `<td class="x">${f[key].length > 1 ? `<button type="button" class="p5x" data-hdel="${key}.${i}" title="ลบแถวนี้">✕</button>` : ''}</td>` : ''}</tr>`).join('')}`;
   const add = key => canEdit ? `<button class="btn addr" data-hadd="${key}">+ เพิ่มแถว</button>` : '';
   const st = shiftStat(sd, sh), rKeys = F19_RESIN.flatMap(([, ...ks])=>ks), rAll = rKeys.length, rFill = rKeys.filter(k=>f.resin[k]).length;
-  if (canRecv && f.noP5){   /* กะก่อนส่งมาแล้วแต่ไม่มีงานค้าง: ขึ้นการ์ดสั้น รับกะได้เลย (ใบเต็มดูได้ในประวัติ) */
-    el.innerHTML = top + `<div class="card hnone"><h3 style="margin:0 0 6px">ไม่มีข้อมูลงานค้าง</h3><p class="muted" style="margin:0">กะก่อนหน้า: ${esc(sh.name)} ${shRange(sh)} · ${fmtDate(sd)}</p><div class="rcbt"><button type="button" class="btn primary" data-hrecv>รับกะ</button></div></div>`; return; }
   if (!canEdit){
-    const act = canRecv ? `<span class="muted">${ho.chk ? `${esc(ho.chk.by)} ตรวจผ่านแล้ว · ` : ''}อ่านบันทึกส่งมอบงานด้านบนแล้วกดรับกะ</span>${handLateBtn()}<button class="btn primary big" data-hrecv>รับกะ</button>`
+    const act = canRecv ? `<span class="muted">อ่านบันทึกด้านบนแล้วกดรับกะ</span><button class="btn primary big" data-hrecv>รับกะ</button>`
       : canHd ? `<span class="muted">ตรวจบันทึกแล้วลงนาม</span><button class="btn primary big" data-hhd>ลงนามหัวหน้าแผนก</button>`
-      : `<span class="muted">${recv ? `รับกะแล้วโดย ${esc(ho.recvBy)} · ${t(ho.recvAt)}` : isOp ? `ส่งกะแล้ว · ${hcTx(ho, hcMine())}` : 'ส่งกะแล้ว · รอกะถัดไปรับกะ'}</span>${handLateBtn()}`;
-    el.innerHTML = `<div class="hnar">${top}</div>` + f19Paper(f, ho, sd, sh, t) + `<div class="card f19act">${act}</div>`; return;
+      : early ? `<span class="muted">ควบ${esc(nx.name)}ต่อ · เริ่มกรอกได้ ${nx.hours[0]} น.</span>`
+      : `<span class="muted">${recv ? `รับกะแล้วโดย ${esc(ho.recvBy)} · ${t(ho.recvAt)}` : isOp ? `${hcOk(ho) ? 'ส่งกะสำเร็จ' : 'ส่งกะแล้ว'} · ${hcOk(ho) ? handNxTx(hSel) : hcTx(ho, hcMine())}` : `ส่งกะแล้ว · ${handNxTx(hSel)}`}</span>`;
+    if (lateRole() && !hLateMode && (canRecv || hPin)){ el.innerHTML = `<div class="hhro"><div id="handBar"></div>${handSheet(hSel, hPin ? 'data-hback' : '')}${hPin && !canRecv ? '' : `<div class="card f19act">${act}</div>`}</div>`; return; }
+    el.innerHTML = `<div class="hnar">${top}</div>` + f19Paper(f, ho, sd, sh, t, covDoc(hSel, shW(), ho)) + (hold && !early ? '' : `<div class="card f19act">${act}</div>`); return;
   }
   el.innerHTML = top + `<div class="card f19">
     <div class="fh"><img src="assets/ckap-logo.svg" alt=""><div><div class="co">บริษัท เจ้าคุณเกษตรพืชผล จำกัด · แผนกโรงน้ำเชื่อม</div><h2>บันทึกส่งมอบงานระหว่างกะ${isCur ? `<small>วันนี้ ${fmtDate(sd)}</small>` : ''}</h2></div>${canEdit ? `<button type="button" class="hghost hdemo" data-hdemo title="เดโม: เติมข้อมูลตัวอย่างให้ครบทุกตอน">⚡ เติมข้อมูลตัวอย่าง</button>` : ''}<div class="code">รหัสเอกสาร<b>F-FR-19</b></div></div>
     <div class="sec hinfo">
       <table class="rtb ftb itb"><thead><tr><th>ตำแหน่งงาน</th><th>ประจำกะที่</th><th>วันที่</th><th>เวลารับมอบงาน</th><th>ลงชื่อ (ผู้รับมอบ)</th></tr></thead>
-        <tbody><tr><td>${esc(ho.byRole || (canEdit ? me().role : '–'))}</td><td>${esc(sh.name)} ${shRange(sh)}</td><td>${fmtDate(sd)}</td><td>${recv ? t(ho.recvAt) : '<span class="muted">รอกะถัดไป</span>'}</td><td>${ho.recvBy ? esc(ho.recvBy) : '<span class="muted">รอกะถัดไป</span>'}</td></tr></tbody></table>
+        <tbody><tr><td>${esc(ho.byRole || (canEdit ? me().role : '–'))}</td><td>${esc(sh.name)} ${shRange(sh)}${covTag(hSel)}</td><td>${fmtDate(sd)}</td><td>${recv ? t(ho.recvAt) : '<span class="muted">รอกะถัดไป</span>'}</td><td>${ho.recvBy ? esc(ho.recvBy) : '<span class="muted">รอกะถัดไป</span>'}</td></tr></tbody></table>${covPrevTx(hSel)}
     </div>
     <div class="sec hl2">
       <h3 class="hlhd"><span class="no">บันทึก</span>งานในกะนี้<small>เขียนสิ่งที่ทำ และงานที่ฝากกะถัดไป</small></h3>
-      ${[['did','what','1','สิ่งที่ทำวันนี้',didAutoOn() ? 'ติ๊กจากบันทึกการผลิต หรือเขียนเพิ่มเอง' : 'งานที่ทำเสร็จในกะนี้','ok','✓','เช่น เปลี่ยนถุงกรอง Candle'],
+      ${[['did','what','1','สิ่งที่ทำวันนี้',didAutoOn() ? `ติ๊กจาก${myRole().id==='sh' ? 'งานที่ทำ' : 'บันทึกการผลิต'} หรือเขียนเพิ่มเอง` : 'งานที่ทำเสร็จในกะนี้','ok','✓','เช่น เปลี่ยนถุงกรอง Candle'],
          ['p5','topic','2','งานค้าง / งานที่ต้องทำต่อ','ฝากกะถัดไปทำต่อหรือเฝ้าดู','go','→','เช่น เฝ้าดูค่า %DS T104 ชั่วโมงแรก']].map(([key, c, no, title, sub, tone, ic, ph])=>{
-        if (key==='did' && !(f.did || []).some(r=>!r.auto)) f.did = [...(f.did || []), {}];   /* มีช่องเขียนเองอย่างน้อย 1 ช่องเสมอ */
+        if (!(f[key] || []).some(r=>!r.auto)) f[key] = [...(f[key] || []), {}];   /* มีช่องเขียนเองอย่างน้อย 1 ช่องเสมอ */
         const list = f[key] || [{}], n = list.filter(r=>String(r[c]||'').trim()).length;
         const rowsI = list.map((r, i)=>({ r, i })).filter(x=>!x.r.auto);
         let autoHtml = '';
-        if (key==='did' && didAutoOn()){
-          const au = f19AutoList(f, sd, sh), on = new Set(list.filter(r=>r.auto).map(r=>r.auto)), all = au.length && au.every(a=>on.has(a.k));
-          autoHtml = `<div class="hau"><div class="hauh"><b>ระบบดึงจากบันทึกการผลิตของกะนี้</b><small>ติ๊กเลือกรายการที่ทำ</small>${au.length ? `<button type="button" class="hauall" data-hautoall="${all ? 0 : 1}">${all ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}</button>` : ''}</div>
-            ${au.length ? au.map(a=>`<label class="hai ${on.has(a.k) ? 'on' : ''}"><input type="checkbox" data-hauto="${esc(a.k)}" ${on.has(a.k) ? 'checked' : ''}><span>${esc(a.what)}</span></label>`).join('') : '<p class="hau0">ยังไม่มีบันทึกการผลิตรายชั่วโมงในกะนี้</p>'}</div>
+        const isSh = myRole().id==='sh', auL = didAutoOn() && !(key==='p5' && f.noP5) ? f19AutoList(f, sd, sh, key) : [];
+        if (didAutoOn() && (key==='did' || auL.length)){
+          const au = auL, on = new Set(list.filter(r=>r.auto).map(r=>r.auto)), all = au.length && au.every(a=>on.has(a.k));
+          autoHtml = `<div class="hau"><div class="hauh"><b>${isSh ? (key==='did' ? 'ระบบดึงจากงานที่ทำในกะนี้' : 'ระบบดึงจากที่ตีกลับในกะนี้') : 'ระบบดึงจากบันทึกการผลิตของกะนี้'}</b><small>ติ๊กเลือกรายการ${key==='did' ? 'ที่ทำ' : ''}</small>${au.length && canEdit ? `<button type="button" class="hauall" data-hautoall="${all ? 0 : 1}" data-hak="${key}">${all ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}</button>` : ''}</div>
+            ${au.length ? au.map(a=>`<label class="hai ${on.has(a.k) ? 'on' : ''}"><input type="checkbox" data-hauto="${esc(a.k)}" data-hak="${key}" ${on.has(a.k) ? 'checked' : ''} ${dis}><span>${esc(a.what)}</span></label>`).join('') : `<p class="hau0">${isSh ? 'ยังไม่มีงานที่บันทึกในกะนี้' : 'ยังไม่มีบันทึกการผลิตรายชั่วโมงในกะนี้'}</p>`}</div>
             <div class="hlsub">${au.length && !n && canEdit ? 'ติ๊กด้านบน หรือ' : ''}${handOwnLbl(n || !canEdit)}</div>`;
         }
         const none = key==='p5' && !!f.noP5;   /* ติ๊กไม่มีงานค้าง: ซ่อนช่องกรอก */
-        if (key==='p5') autoHtml = `<label class="hai hnop ${none ? 'on' : ''}"><input type="checkbox" data-hnop5 ${none ? 'checked' : ''} ${dis}><span>ไม่มีงานค้าง</span></label>`;
+        if (key==='p5') autoHtml = `<label class="hai hnop ${none ? 'on' : ''}"><input type="checkbox" data-hnop5 ${none ? 'checked' : ''} ${dis}><span>ไม่มีงานค้าง</span></label>`+autoHtml;
         return `<div class="hlc ${tone}"><h3><span class="no">ตอนที่ ${no}</span><span class="hli">${ic}</span><div class="hlt"><b>${title}</b><small>${sub}</small></div>${none ? '' : `<span class="hln">${n} รายการ</span>`}</h3>
           ${autoHtml}${none ? '' : `<div class="hll">${rowsI.map(({ r, i }, j)=>`<div class="hlr"><span class="hlno">${j+1}</span><textarea rows="1" data-hf="${key}.${i}.${c}" placeholder="${ph}" class="${er(key+'.'+i+'.'+c)}" ${dis}>${esc(r[c] ?? '')}</textarea>${canEdit && rowsI.length > 1 ? `<button type="button" class="p5x" data-hdel="${key}.${i}" title="ลบรายการนี้">✕</button>` : ''}</div>`).join('')}</div>
           ${canEdit ? `<button type="button" class="hadd hladd" data-hadd="${key}">+ เพิ่มรายการ</button>` : ''}`}</div>`; }).join('')}
@@ -447,17 +496,18 @@ function renderHandBody(){
         <tbody><tr><td>${sent ? t(ho.at) : '<span class="muted">ยังไม่ส่ง</span>'}</td><td>${esc(ho.by || me().name)}</td><td>${ho.recvBy ? esc(ho.recvBy) : '<span class="muted">รอกะถัดไป</span>'}</td><td>${ho.hdBy ? esc(ho.hdBy)+' · '+t(ho.hdAt) : '<span class="muted">รอลงนาม</span>'}</td></tr></tbody></table>
     </div>
     <div class="hact">
-      <div class="hst ${sent ? 'sent' : ''} ${ho.late ? 'late' : ''}"><span class="dot"></span><div><b>${sent ? `${ho.late ? 'ส่งกะย้อนหลังแล้ว' : 'ส่งกะแล้ว'} · ${t(ho.at)}` : 'ร่าง · ยังไม่ส่งกะ'}</b><small>${reEdit ? 'แก้ตามเหตุผลด้านบน แล้วส่งใหม่' : sent ? (isOp ? `แก้ไขได้จนกว่า${rvN}จะตรวจผ่าน` : 'แก้ไขได้จนกว่ากะถัดไปจะกดรับกะ') : 'ระบบบันทึกร่างให้อัตโนมัติระหว่างกรอก'}</small></div></div>
-      ${handLateBtn()}<button type="button" class="hsend" data-hsend>${reEdit ? 'ส่งกะอีกครั้ง →' : sent ? 'บันทึกการแก้ไข' : lateForm ? 'ส่งกะย้อนหลัง →' : 'ส่งกะวันนี้ →'}</button>
+      <div class="hst ${sent && cst!=='wait' ? 'sent' : ''}"><span class="dot"></span><div><b>${sent ? `ส่งกะแล้ว · ${t(ho.at)}` : 'ร่าง · รอส่งกะ'}</b><small>${reEdit ? 'แก้ตามเหตุผลด้านบน แล้วส่งใหม่' : sent ? (isOp && rvN ? `แก้ไขได้จนกว่า${rvN}จะตรวจผ่าน` : 'แก้ไขได้จนกว่ากะถัดไปจะกดรับกะ') : 'ระบบบันทึกร่างให้อัตโนมัติระหว่างกรอก'}</small></div></div>
+      ${!sent && (isCur || covNear(hSel)) ? covBtn(hSel) : ''}<button type="button" class="hsend" data-hsend>${reEdit ? 'ส่งกะอีกครั้ง →' : sent ? 'บันทึกการแก้ไข' : lateForm ? 'ส่งกะ →' : 'ส่งกะวันนี้ →'}</button>
     </div>
     <div class="act" style="display:none">
       ${canRecv ? `<span class="muted">อ่านบันทึกส่งมอบงานแล้วกดรับกะ</span><button class="btn primary big" data-hrecv>รับกะ</button>` : ''}
       ${canHd ? `<button class="btn primary big" data-hhd>ลงนามหัวหน้าแผนก</button>` : ''}
-      ${!canEdit && !canRecv && !canHd ? `<span class="muted">${recv ? `รับกะแล้วโดย ${esc(ho.recvBy)}` : sent ? 'ส่งกะแล้ว · รอกะถัดไปรับกะ' : ''}</span>` : ''}
+      ${!canEdit && !canRecv && !canHd ? `<span class="muted">${recv ? `รับกะแล้วโดย ${esc(ho.recvBy)}` : sent ? `ส่งกะแล้ว · ${handNxTx(hSel)}` : ''}</span>` : ''}
     </div></div>`;
 }
 /* แสดงบันทึกส่งกะในรูปแบบเอกสาร F-FR-19 (สำหรับกะถัดไปอ่านก่อนรับกะ / ดูย้อนหลัง) */
-function f19Paper(f, ho, sd, sh, t){
+/* ชื่อผู้ส่งมอบขึ้นตั้งแต่กดส่ง ไม่ต้องรอตรวจผ่าน (27/12 ผู้ใช้สั่ง) */
+function f19Paper(f, ho, sd, sh, t, cv = {}){
   const dot = (v, w=90) => `<span class="dl" style="min-width:${w}px">${v ? esc(v) : ''}</span>`;
   const cb = (on, lbl) => `<span class="cb ${on?'on':''}">${on ? '☑' : '☐'}</span>${lbl}`;
   const pad = (arr, n) => arr.concat(Array.from({length:Math.max(0, n-arr.length)}, ()=>({})));
@@ -468,20 +518,18 @@ function f19Paper(f, ho, sd, sh, t){
   const resin = f19ResinTables(k=>esc(f.resin[k] || ''), 'pt prt');
   return `<div class="f19p">
     <table class="ph"><tr><td class="lg"><img src="assets/ckap-logo.svg" alt=""></td><td class="co">บริษัท เจ้าคุณเกษตรพืชผล จำกัด<br>แผนกโรงน้ำเชื่อม</td><td class="tt">บันทึกส่งมอบงานระหว่างกะ</td><td class="cd">รหัสเอกสาร<br><b>F-FR-19</b></td></tr></table>
-    <div class="pl1"><span>ตำแหน่งงาน</span><b>${esc(ho.byRole||'')}</b><span>ประจำกะที่</span><b>${esc(sh.name+' '+shRange(sh))}</b><span>วันที่</span><b>${fmtDate(sd)}</b><span>เวลารับมอบงาน</span><b>${ho.recvAt ? t(ho.recvAt) : ''}</b><span>ลงชื่อ</span><b>${esc(ho.recvBy||'')}</b></div>
+    <div class="pl1${cv.me ? ' cv' : ''}"><span>ตำแหน่งงาน</span><b>${esc(ho.byRole||'')}</b><span>ประจำกะที่</span><b>${esc(sh.name+' '+shRange(sh))}${cv.me ? ' (ควบกะ)' : ''}</b><span>วันที่</span><b>${fmtDate(sd)}</b><span>เวลารับมอบงาน</span><b>${ho.recvAt ? t(ho.recvAt) : ''}</b><span>ลงชื่อ</span><b>${esc(ho.recvBy||'')}</b></div>
     <div class="ps"><u>ตอนที่ 1 : สิ่งที่ทำวันนี้</u></div>
     <table class="pt"><tr><th style="width:72px">ลำดับที่</th><th>สิ่งที่ทำ</th></tr>
       ${pad((f.did||[]).filter(r=>r.what), 1).map((r, i)=>`<tr><td class="c">${r.what ? i+1 : ''}</td><td>${esc(r.what||'')}</td></tr>`).join('')}</table>
     <div class="ps"><u>ตอนที่ 2 : งานค้าง / งานที่ต้องทำต่อ</u></div>
     <table class="pt"><tr><th style="width:72px">ลำดับที่</th><th>เรื่อง</th></tr>${f.noP5 ? '<tr><td class="c"></td><td>ไม่มีข้อมูลงานค้าง</td></tr>' : p5.map((r, i)=>`<tr><td class="c">${r.topic ? i+1 : ''}</td><td>${esc(r.topic||'')}</td></tr>`).join('')}</table>
-    <div class="pl ft">เวลาที่ส่งมอบ ${dot(ho.at ? t(ho.at).replace(' น.','') : '', 50)} น. ผู้ส่งมอบ ${dot(ho.by, 120)} ผู้รับมอบ ${dot(ho.recvBy, 120)} หัวหน้าแผนก ${dot(ho.hdBy, 120)}</div>
-    ${ho.late ? `<div class="plate"><b>หมายเหตุ:</b><span>ส่งกะย้อนหลังเมื่อ ${fmtDate(ho.at.slice(0,10))} ${t(ho.at)}</span><b>เหตุผล:</b><span>${esc(ho.lateWhy||'')}</span></div>` : ''}
+    <div class="pl ft">เวลาที่ส่งมอบ ${dot(ho.at ? t(ho.at).replace(' น.','') : '', 50)} น. ผู้ส่งมอบ ${dot(ho.by, 120)} ผู้รับมอบ ${dot(ho.recvBy && ho.recvBy+(cv.rc ? ' (ควบกะ)' : ''), 120)} หัวหน้าแผนก ${dot(ho.hdBy, 120)}</div>
   </div>`;
 }
 /* ป๊อปอัปเตือนกรอกไม่ครบ: บอกรายการที่ขาด กดแล้วพาไปที่ช่องนั้น */
 function f19MissLbl(p){
   const a = p.split('.'), L = { t:'เวลา', cause:'สาเหตุ', fix:'การแก้ไข', topic:'งานค้าง / งานที่ต้องทำต่อ', ok:'เลือกสภาพ ปกติ / ไม่ปกติ', why:'สาเหตุที่ไม่ปกติ' };
-  if (a[0]==='lateWhy') return ['ย้อนหลัง', 'เหตุผลที่ส่งกะย้อนหลัง'];
   if (a[0]==='proc') return ['ตอนที่ 1', 'เลือกกระบวนการผลิต ปกติ / ไม่ปกติ'];
   if (a[0]==='p1') return ['ตอนที่ 1', `แถวที่ ${+a[1]+1} · ${L[a[2]]}${a[2]==='fix' ? 'เบื้องต้น' : ''}`];
   if (a[0]==='did') return ['ตอนที่ 1', 'สิ่งที่ทำวันนี้ · ติ๊กจากรายการที่ระบบดึง หรือเขียนเองอย่างน้อย 1 รายการ'];
@@ -517,12 +565,12 @@ new MutationObserver(()=>vHand.querySelectorAll('.hlr textarea').forEach(t=>{ if
 window.addEventListener('resize', ()=>vHand.querySelectorAll('.hlr textarea').forEach(hlFit));
 vHand.addEventListener('input', e=>{ const p = e.target.dataset.hf; if (!p) return; f19Set(f19Of(hSel), p, e.target.value); e.target.classList.remove('err'); save();
   const c = e.target.closest('.hlc'); if (c){ if (e.target.tagName==='TEXTAREA') hlFit(e.target); const n = [...c.querySelectorAll('textarea')].filter(x=>x.value.trim()).length + c.querySelectorAll('[data-hauto]:checked').length, b = c.querySelector('.hln'); if (b) b.textContent = n+' รายการ'; } });
-function f19AutoCtx(){ const [sd, sid] = hSel.split('|'), f = f19Of(hSel); return { f, au:f19AutoList(f, sd, SHIFTS.find(x=>x.id===sid)) }; }
+function f19AutoCtx(key){ const [sd, sid] = hSel.split('|'), f = f19Of(hSel); return { f, au:f19AutoList(f, sd, SH_ALL.find(x=>x.id===sid), key) }; }
 vHand.addEventListener('change', e=>{
   const ak = e.target.dataset && e.target.dataset.hauto;
-  if (ak != null){ const { f, au } = f19AutoCtx(), on = new Set((f.did || []).filter(r=>r.auto).map(r=>r.auto)); e.target.checked ? on.add(ak) : on.delete(ak); f19AutoSet(f, au, on); save(); return renderHand(); }
+  if (ak != null){ const key = e.target.dataset.hak, { f, au } = f19AutoCtx(key), on = new Set((f[key] || []).filter(r=>r.auto).map(r=>r.auto)); e.target.checked ? on.add(ak) : on.delete(ak); f19AutoSet(f, au, on, key); save(); return renderHand(); }
   if (e.target.matches('[data-hnop5]')){ const f = f19Of(hSel); if (e.target.checked) f.noP5 = 1; else delete f.noP5; save(); return renderHand(); }
-  if (e.target.id==='hLateDay'){ hPin = e.target.value; hTry = false; return renderHand(); } if (e.target.id==='hPickSel'){ hSel = e.target.value; hTry = false; renderHand(); } });
+  if (e.target.id==='hPickSel'){ hSel = e.target.value; hTry = false; renderHand(); } });
 vHand.addEventListener('click', e=>{
   if (e.target.closest('[data-hback]')){ hPin = ''; hLateMode = false; hTry = false; return renderHand(); }
   const s = e.target.closest('[data-hsel]'); if (s){ hSel = s.dataset.hsel; hTry = false; return renderHand(); }
@@ -541,7 +589,7 @@ vHand.addEventListener('click', e=>{
   if (e.target.closest('[data-hrclr]')){ const f = f19Of(hSel); f.resin = {}; delete f.resinSrc; save(); toast('ล้างค่าระดับเรซินแล้ว'); return renderHand(); }
   if (e.target.closest('[data-hrtog]')){ hResinOpen = !hResinOpen; return renderHand(); }
   const aa = e.target.closest('[data-hautoall]');
-  if (aa){ const { f, au } = f19AutoCtx(); f19AutoSet(f, au, new Set(aa.dataset.hautoall==='1' ? au.map(a=>a.k) : [])); save(); return renderHand(); }
+  if (aa){ const key = aa.dataset.hak, { f, au } = f19AutoCtx(key); f19AutoSet(f, au, new Set(aa.dataset.hautoall==='1' ? au.map(a=>a.k) : []), key); save(); return renderHand(); }
   const q = e.target.closest('[data-hp5q]');
   if (q){ const f = f19Of(hSel), em = f.p5.find(r=>!r.topic); if (em) em.topic = q.dataset.hp5q; else f.p5.push({ topic:q.dataset.hp5q }); save(); return renderHand(); }
   const dl = e.target.closest('[data-hdel]');
@@ -550,17 +598,20 @@ vHand.addEventListener('click', e=>{
   const n = now(), at = ymd(n)+'T'+n.toTimeString().slice(0,8), ho = store.hand[hSel];
   if (e.target.closest('[data-hsend]')){
     const f = f19Of(hSel), cur = handSlot(), own = lateRole(), rv = HC_BY[hcMine()], re = own && hcSt(store.hand[hSel])==='ret';
-    if (own && hcOk(store.hand[hSel])){ renderHand(); return toast(`${rv}ตรวจผ่านแล้ว แก้ไขไม่ได้`); }
-    /* เปิดฟอร์มค้างไว้จนหมดเวลากะ → เปลี่ยนเป็นส่งย้อนหลัง ให้ใส่เหตุผลก่อน */
-    if (lateRole() && !hLateOn && !store.hand[hSel].at && hSel!==cur.date+'|'+shiftOf(cur.hour).id){ hPin = hSel; hLateMode = true; save(); renderHand(); return toast('หมดเวลากะแล้ว · ใส่เหตุผลที่ส่งย้อนหลังก่อน'); }
+    if (own && (rv ? hcOk(store.hand[hSel]) : (store.hand[hSel] || {}).recvBy)){ renderHand(); return toast(rv ? `${rv}ตรวจผ่านแล้ว แก้ไขไม่ได้` : 'กะถัดไปรับกะแล้ว แก้ไขไม่ได้'); }
+    if (handDocFirst(hSel)) return;
     const m = f19Missing(f);
     if (m.length){ hTry = true; renderHand(); return f19MissPop(m); }
-    const first = !store.hand[hSel].at; if (f.noP5) f.p5 = [{}];
-    Object.assign(store.hand[hSel], first ? { by:me().name, byRole:me().role, at } : {}, { note:f.noP5 ? 'ไม่มีงานค้าง' : f.p5.map(r=>r.topic).filter(Boolean).join(' · ') }, hLateOn ? { late:1, lateWhy:f.lateWhy.trim() } : {});
+    const first = !store.hand[hSel].at, due = covDue()===hSel; if (f.noP5) f.p5 = [{}];
+    Object.assign(store.hand[hSel], first ? { by:me().name, byRole:me().role, at } : {}, { note:f.noP5 ? 'ไม่มีงานค้าง' : f.p5.map(r=>r.topic).filter(Boolean).join(' · ') });
     if (re){ const x = store.hand[hSel]; x.reAt = at; x.chkLog = (x.chkLog || []).concat({ t:'resend', by:me().name, at, note:'' }); delete x.chk; }   /* ส่งใหม่ = รอตรวจอีกครั้ง */
+    if (own && (first || re) && !covSend) store.hand[hSel].okPop = 1;
+    if (first && own && rv && hcOk(HD()[covPrevK(hSel)]) && (HD()[covPrevK(hSel)].by!==me().name || covMine(hSel))) covRecv(covPrevK(hSel), me().name, at);   /* ส่งใบกะนี้ = รับกะก่อนแล้ว: ช่องผู้รับไม่ว่าง (27/12) */
+    if (first && own){ const a = hcAskLog(hcMap('Ask', hcMine())[hSel]); if (a.length) store.hand[hSel].askLog = a; }   /* เก็บประวัติการตามไว้กับใบ */
     if (first && own) ['Wait','Ask'].forEach(x=>delete hcMap(x, hcMine())[hSel]);
-    if (hLateOn) hPin = hSel;   /* ส่งย้อนหลังแล้ว: อยู่หน้าเดิมให้เห็นผล */
-    hTry = false; save(); toast(re ? `ส่งกะอีกครั้งแล้ว · รอ${rv}ตรวจสอบ` : first && own ? `${hLateOn ? 'ส่งกะย้อนหลังแล้ว' : 'ส่งกะแล้ว'} · รอ${rv}ตรวจสอบ` : first ? (hLateOn ? 'ส่งกะย้อนหลังสำเร็จแล้ว' : 'ส่งกะสำเร็จแล้ว') : 'บันทึกการแก้ไขแล้ว'); renderHand(); if ((first || re) && lateRole()) scrollTo({ top:0, behavior:'smooth' }); return;
+    if (due || (first && hLateMode)){ hPin = ''; hLateMode = false; }
+    hTry = false; save(); const okNow = !covSend && !!handOkKey(), sk = hSel, wp = !okNow && first && own && rv && !covSend && !covMine(nextKeyOf(sk)) && hcSt(HD()[sk])==='wait'; if (!okNow && !wp) toast(re ? `ส่งกะอีกครั้งแล้ว · รอ${rv}ตรวจสอบ` : first && own && rv ? `ส่งกะแล้ว · รอ${rv}ตรวจสอบ` : first ? 'ส่งกะสำเร็จแล้ว' : 'บันทึกการแก้ไขแล้ว'); if (first && covEnter()) return handOkPop();   /* ควบกะ = ไม่ต้องรออนุมัติ จึงไม่มีป๊อปอัปรอตรวจ */
+     renderHand(); if (okNow) handOkPop(); else if (wp) handPop(0, handWaitTx(HD()[sk]), `รอ${rv}ตรวจสอบ`, ''); if ((first || re) && lateRole()) scrollTo({ top:0, behavior:'smooth' }); return;
   }
   if (e.target.closest('[data-hrecv]')){
     if (!hcPass(ho)){ renderHand(); return toast(`รอ${HC_BY[hcMine()]}ตรวจผ่านก่อน จึงรับกะได้`); }
@@ -572,7 +623,7 @@ vHand.addEventListener('click', e=>{
 function handTake(k){
   const n = now(), [d, sid] = k.split('|'), rows = getDoc(d).rows;
   Object.assign(store.hand[k], { recvBy:me().name, recvAt:ymd(n)+'T'+n.toTimeString().slice(0,8) });
-  for (const h of SHIFTS.find(x=>x.id===sid).hours) if (hasData(rows[h])) rows[h].reviewer = me().name;
+  for (const h of SH_ALL.find(x=>x.id===sid).hours) if (hasData(rows[h])) rows[h].reviewer = me().name;
 }
 /* เดโม: บันทึกส่งมอบงานตัวอย่าง (สำหรับกะที่จบแล้วแต่ยังไม่มีบันทึก) */
 function demoF19(){
@@ -637,7 +688,7 @@ function renderHomeShifts(){
             : `<div class="hbig">ยังไม่บันทึก</div><div class="hsub">เหลือเวลา ${minsLeft()} นาที</div><button class="btn primary big" data-go2="entry">บันทึกเลย ›</button>`}
     <div class="hmine">วันนี้คุณบันทึกแล้ว <b>${mine}</b> ชม.</div></div>`;
   const handCard = `<div class="card hcard ${ph&&!ph.recvBy?'attn':''}"><div class="hk">ส่งมอบจากกะก่อน · ${esc(p.sh.name)} ${shRange(p.sh)}${p.date!==today?' (วันผลิต '+fmtDate(p.date)+')':''}</div>
-    ${!ph ? `<div class="hbig muted">ยังไม่ส่งกะ</div><div class="hsub">กะก่อนบันทึก ${pst.rec}/8 ชม.</div>`
+    ${!ph ? `<div class="hbig muted">รอส่งกะ</div><div class="hsub">กะก่อนบันทึก ${pst.rec}/8 ชม.</div>`
       : `<div class="hrow2"><span>ส่งโดย <b>${esc(ph.by)}</b></span>${ph.recvBy?`<span class="chip ok">✓ รับกะแล้ว · ${esc(ph.recvBy)}</span>`:'<span class="chip warn">รอรับกะ</span>'}</div>
          ${ph.note?`<div class="hnote">“${esc(ph.note)}”</div>`:''}
          <div class="hsub">ขาด ${pst.miss.length} ชม. · ค่าเกินเกณฑ์ ${pst.issues.length} ครั้ง</div>
@@ -649,7 +700,7 @@ function renderHomeShifts(){
       <div class="sh1"><b>${esc(sh.name)}</b><span class="muted mono">${shRange(sh)}</span>${live?'<span class="chip lock">กำลังทำ</span>':''}<div class="grow"></div>${st.started?`<span class="chip ${g[1]}">${g[0]}</span>`:`<span class="chip">${g[0]}</span>`}</div>
       <div class="strip">${st.hours.map(x=>`<i class="${x.has?(x.iss.length?'b':'g'):x.past&&st.grade!=='none'?'m':x.cur?'c':''}" title="${x.h}"></i>`).join('')}</div>
       <div class="sh2"><div><b>${st.rec}</b><span>/8 บันทึก</span></div><div class="${st.miss.length?'m':''}"><b>${st.miss.length}</b><span>ขาด</span></div><div class="${st.issues.length?'b':''}"><b>${st.issues.length}</b><span>เกินเกณฑ์</span></div></div>
-      <div class="sh3">${ho?`ส่งกะ: ${esc(ho.by)}${ho.recvBy?' · รับกะ: '+esc(ho.recvBy):' · <span class="w">รอรับกะ</span>'}`:'<span class="muted">ยังไม่ส่งกะ</span>'}</div>
+      <div class="sh3">${ho?`ส่งกะ: ${esc(ho.by)}${ho.recvBy?' · รับกะ: '+esc(ho.recvBy):' · <span class="w">รอรับกะ</span>'}`:'<span class="muted">รอส่งกะ</span>'}</div>
     </button>`; }).join('');
 
   const sel = stats.find(x=>x.sh.id===homeShift), st = sel.st, ho = sel.ho;

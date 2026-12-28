@@ -715,11 +715,23 @@
     c.scrollIntoView({ block:'center' }); c.classList.add('jump');
     if (inp && c.contains(inp) && !inp.closest('.hide')){ inp.focus({ preventScroll:true }); if (inp.select) inp.select(); }
   }
+  /* หัวหน้างานตรวจ/ตีกลับ/ส่งใบได้ เมื่อมีแถวที่ตัวเองแก้ได้อย่างน้อย 1 แถว (กติกาเดียวกับหน้าต่างแถว) · ทุกแถวดูได้อย่างเดียว = กดไม่ได้ (27/12 ผู้ใช้สั่ง)
+     แถวที่ถูกส่งกลับมาให้หัวหน้างานแก้ หรือพนักงานแก้แถวตีกลับแล้ว ยังตรวจได้ตามเดิม */
+  const docOwn = date => { if (role()!=='sh') return true; const x = info(date), wt = waitOp(x);
+    return x.hs.some(h=>rowOwn(date, h) || x.rows[h]._ret || (x.rows[h]._retSh && !wt.includes(h))); };
+  /* ต้องส่งเอกสารให้พนักงานสำนักงานก่อน จึงส่งกะ k ได้ (27/12 ผู้ใช้สั่ง) · นับแถวของกะนี้และกะก่อนหน้าในวันผลิตเดียวกัน
+     คืน '' = ส่งกะได้ | 'check' = ยังไม่ตรวจ | 'wait' = รอพนักงานแก้แถวของกะนี้ | 'send' = ตรวจแล้วยังไม่ส่ง · ใบที่ไม่มีบันทึกของกะนี้ = ไม่ต้องส่ง */
+  window.shDocDue = k => { const [date, sid] = k.split('|'), x = info(date); if (role()!=='sh' || !x || x.s==='signed' || !docOwn(date)) return '';
+    const own = x.hs.filter(h=>shiftOf(h, date).id===sid); if (!own.length) return '';
+    const wt = waitOp(x), end = HOURS.indexOf(own.at(-1)), pd = x.pend.filter(h=>HOURS.indexOf(h) <= end);
+    return pd.some(h=>!wt.includes(h)) ? 'check' : pd.some(h=>own.includes(h)) ? 'wait' : x.s==='send' ? 'send' : ''; };
+  window.shDocGo = date => { st.review.open = date; setView('review'); };
+  const docNo = date => { if (docOwn(date)) return false; closePop(); toast('ดูได้อย่างเดียว'); rerender(); return true; };
   function rowPop(date, h, k){
     _date = date; const r = rowsOf(date)[h], x = info(date); rowCtx = { date, h };
     const ok = rvd(r);
-    const ed = role()==='sh' && !(SIGN()[date] && SIGN()[date].st==='ok');
-    openPop(`<div class="hd"><h3>แถว ${h} – ${slotEnd(h)}</h3><p>วันผลิต ${fmtDate(date)} · ผู้บันทึก ${esc(r.recorder||'–')}${ok ? ` · ตรวจแล้วโดย ${esc(r.reviewer)} ${tfmt(r._rvAt)}` : ''}</p></div>
+    const own = role()!=='sh' || needOne(r) || rowOwn(date, h), ed = role()==='sh' && own && !(SIGN()[date] && SIGN()[date].st==='ok');   /* แก้ได้เฉพาะกะตัวเอง/กะที่ควบ · แถวตีกลับใช้กติกาเดิม */
+    openPop(`<div class="hd"><h3>แถว ${h} – ${slotEnd(h)}</h3><p>วันผลิต ${fmtDate(date)} · ผู้บันทึก ${esc(r.recorder||'–')}${ok ? ` · ตรวจแล้วโดย ${esc(r.reviewer)} ${tfmt(r._rvAt)}` : ''}${own ? '' : ` · ${shiftOf(h, date).name} ดูได้อย่างเดียว`}</p></div>
       <div class="bd"><div class="rban"><span class="ri"></span><div class="rt"><b></b><span></span></div></div>${fieldsHtml(r, ed)}${notesHtml(r, ed)}</div>
       <div class="ft">${ed ? '<button type="button" class="hv-ftw hide" data-hgonote>⚠ ต้องกรอกหมายเหตุการแก้ไขก่อนบันทึก · กดเพื่อไปที่ช่อง</button>' : ''}<button class="btn big" data-hclose>ปิด</button>${ed ? '<button class="btn big primary" data-hrowsave disabled>บันทึกการแก้ไข</button>' : ''}</div>`, true);
     pop().querySelector('.box').classList.add('hv-rv'); rowLive(); rowJump(k);
@@ -782,6 +794,7 @@
     setTimeout(()=>document.getElementById('hvPin')?.focus(), 30);
   }
   function bulkOk(date){
+    if (docNo(date)) return;
     if ((document.getElementById('hvPin')?.value||'') !== DEMO_PIN) return toast('PIN ไม่ถูกต้อง');
     const x = info(date), at = stamp();
     for (const h of x.pend.filter(h=>!needOne(x.rows[h]))){ x.rows[h].reviewer = me().name; x.rows[h]._rvAt = at; }
@@ -807,6 +820,7 @@
       <div class="ft"><button class="btn" data-hclose>กลับ</button><div class="grow"></div><button class="btn hv-ret" data-hretok="${date}" ${retSel.size?'':'disabled'}>« ตีกลับ ${retSel.size} แถว</button></div>`);
   }
   function retOk(date){
+    if (docNo(date)) return;
     const reason = (document.getElementById('hvRetR')?.value||'').trim();
     if (!retSel.size) return toast('เลือกแถวที่จะตีกลับ');
     if (!reason){ toast('กรุณาใส่เหตุผลที่ตีกลับ'); return document.getElementById('hvRetR')?.focus(); }
@@ -832,6 +846,7 @@
       <div class="bt"><button class="btn" data-hclose>ยกเลิก</button><button class="btn hv-sign" data-hsendok="${date}">ยืนยันส่ง</button></div></div>`);
   }
   function sendOk(date){
+    if (docNo(date)) return;
     SENT()[date] = { by:me().name, at:stamp() }; tlog(date, 'sh_send', { at:SENT()[date].at }); { const d = (store.docs||{})[date]; if (d){ delete d.adFwd; delete d.adRv; delete d.adRet; } }   /* ส่งรอบใหม่ = Office ตรวจใหม่ */
     save(); closePop(); toast('ส่งให้พนักงานสำนักงานแล้ว'); st.review.open = null; rerender();
   }
@@ -866,6 +881,7 @@
       <div class="ft"><button class="btn" data-hclose>กลับ</button><div class="grow"></div><button class="btn hv-sign" data-hshallok="${date}">✓ ตรวจ</button></div>`);
   }
   function shAllOk(date){
+    if (docNo(date)) return;
     if (SIGN()[date] && SIGN()[date].st==='ok') return toast('ใบนี้ตรวจจบแล้ว');
     const x = info(date), at = stamp(), wt = waitOp(x), pd = x.pend.filter(h=>!wt.includes(h));   /* แถวที่ตีกลับให้พนักงานแล้วยังไม่แก้ ไม่ตรวจให้ */
     pd.forEach(h=>{ const r = x.rows[h]; r.reviewer = me().name; r._rvAt = at; delete r._ret; delete r._retSh; delete r._draft; });
@@ -934,7 +950,6 @@
   function handTweak(){
     if (!hsw.real) return;
     const v = document.getElementById('v-hand'); if (!v) return;
-    try { sysBox(); } catch(e){ console.error('head.js sys', e); }
   }
   /* ปุ่มส่ง: สีเข้มเฉพาะตอนมีอะไรให้ส่ง · ข้อมูลเดิม/ยังไม่กรอก = สีเทา */
   function sendBtn(){
@@ -1225,6 +1240,7 @@
     /* 23/12: ปุ่มอยู่ที่หัวเอกสาร (แบบ B) · กรอบขั้นตอนไม่มีคำอธิบาย รายละเอียดอยู่ในประวัติเอกสาร */
     let act = '';
     if (x.s==='signed'){}
+    else if (vid!=='sign' && !docOwn(date)) act = ['sh','ret','send'].includes(x.s) ? '<span class="dvro">ดูได้อย่างเดียว</span>' : '';
     else if (vid==='sign'){ if (x.s==='hd') act = bChk('ตรวจสอบ', 'data-hsignopen'); }
     else if (x.ret.length) act = bChk('แก้ไขการตรวจสอบ');
     else if (todo > 0) act = bChk('ตรวจสอบ');
@@ -1239,60 +1255,25 @@
   /* เปิดจากหน้าประวัติ: กางประวัติเอกสารและเลื่อนไปที่รายการนั้น (ไม่มีแถบสี · 23/12 ผู้ใช้สั่ง) */
   function shHev(el, at){ const d = el.querySelector('.dtl details'); if (!d || !at) return; const k = `${fmtDate(String(at).slice(0,10))} ${String(at).slice(11,16)} น.`;
     const li = [...d.querySelectorAll('li')].find(x=>x.querySelector('time')?.textContent===k); if (li){ d.open = true; li.classList.add('hl'); } }
-  /* ---------- 3) ส่งกะของหัวหน้างาน: ข้อมูลจากระบบ ---------- */
-  const sysSel = new Set();
-  function sysItems(sd, sid){   /* ข้อมูลของหัวหน้างานกะนี้ (22/12): งานที่ทำ → สิ่งที่ทำวันนี้ · งานที่ยังไม่เสร็จ → งานค้าง */
-    const sh = SHIFTS.find(x=>x.id===sid); if (!sh) return [];
-    _date = sd; const rows = rowsOf(sd), s = shiftStat(sd, sh), hs = sh.hours.filter(h=>hasData(rows[h])), out = [];
-    const add = (t, to) => out.push({ t, to }), rg = L => hrRange(L);
-    const x = info(sd), inSh = at => { if (!at) return false; const h = String(at).slice(11,13)+':00'; return sh.hours.includes(h) || (String(at).slice(0,10) > sd && sh.id===SHIFTS[SHIFTS.length-1].id && h < '08:00'); };
-    /* สิ่งที่ทำวันนี้ */
-    const rv = hs.filter(h=>isHeadName(rows[h].reviewer));
-    if (rv.length) add(`ตรวจเอกสาร WIP1 ${rv.length} แถว (ชม. ${rg(rv)})`, 'did');
-    hs.forEach(h=>logsOf(rows[h]).filter(l=>l.sh || isHeadName(l.by)).forEach(l=>{ const ks = (l.ch||[]).map(c=>fldName(c.k)).concat((l.ch||[]).length ? [] : (l.f||[]).map(fldName));
-      add(`แก้บันทึกชั่วโมง ${h}${ks.length ? ` · ${[...new Set(ks)].join(', ')}` : ''}${l.why ? ` (${l.why})` : ''}`, 'did'); }));
-    const rs = new Map(); hs.forEach(h=>{ const r = rows[h]._retSh; if (r && r.at){ const k = r.at+'|'+(r.reason||''); if (!rs.has(k)) rs.set(k, { r, hs:[] }); rs.get(k).hs.push(h); } });
-    rs.forEach(({ r, hs:H })=>add(`ตีกลับให้พนักงานแก้ ชม. ${rg(H)}${r.reason ? ` (${r.reason})` : ''}`, 'did'));
-    if (x && x.snd) add(`ส่งเอกสาร WIP1 วันผลิต ${fmtDate(sd)} ให้พนักงานสำนักงาน ${hhm(x.snd.at)}`, 'did');
-    if (hs.length) add(`ติดตามการบันทึก WIP1 ของพนักงาน ${hs.length}/8 ชม.${s.people.length ? ` (${s.people.join(', ')})` : ''}`, 'did');
-    /* งานค้าง */
-    if (x){ const wt = waitOp(x).filter(h=>sh.hours.includes(h)); if (wt.length) add(`รอพนักงานแก้ ชม. ${rg(wt)} แล้วตรวจอีกครั้ง`, 'p5');
-      const pd = x.pend.filter(h=>sh.hours.includes(h) && !wt.includes(h)); if (pd.length) add(`ยังไม่ได้ตรวจ ${pd.length} แถว (ชม. ${rg(pd)})`, 'p5');
-      if (x.ret.length) add(`ใบถูกตีกลับมา ${x.ret.length} แถว ต้องแก้และตรวจใหม่`, 'p5');
-      if (!x.snd && !x.pend.length) add(`ตรวจครบแล้ว รอส่งเอกสาร WIP1 ให้พนักงานสำนักงาน`, 'p5'); }
-    if (s.miss.length) add(`ชั่วโมงที่พนักงานยังไม่บันทึก ${rg(s.miss)} ให้ตามบันทึก`, 'p5');
-    const bm = new Map(); s.issues.forEach(i=>{ const k = i.f; if (!bm.has(k)) bm.set(k, []); bm.get(k).push(i.h); });
-    bm.forEach((H, f)=>add(`${f} เกินเกณฑ์ (ชม. ${rg(H)}) เฝ้าดูต่อ`, 'p5'));
-    const noQc = hs.filter(h=>rows[h].phqc==null || rows[h].phqc==='');
-    if (noQc.length) add(`ยังไม่มีผล pHQC ชม. ${rg(noQc)} ติดตามกับ QC`, 'p5');
-    return out.map((o, i)=>({ ...o, id:i }));
-  }
-  function sysBox(){
-    const v = document.getElementById('v-hand'), f19 = v && v.querySelector('.f19'); if (!f19 || !hsw.real || f19.querySelector('.hv-sys')) return;
-    const [sd, sid] = String(hSel||'').split('|'); if (!sd) return;
-    const its = sysItems(sd, sid), F = (store.hand[hSel] || {}).f19 || {};
-    const col = k => k==='did' ? 'what' : 'topic';
-    ['did','p5'].forEach(key=>{
-      const card = f19.querySelector(`.hlc .hll textarea[data-hf^="${key}."]`)?.closest('.hlc'); if (!card) return;
-      const list = F[key] || [], L = its.filter(i=>i.to===key), dis = !!card.querySelector('textarea[data-hf]')?.disabled;
-      /* แถวที่มาจากระบบ ซ่อนจากช่องเขียนเอง (แสดงเป็นติ๊กแทน) */
-      list.forEach((r, i)=>{ if (r && r.sys){ const ta = card.querySelector(`textarea[data-hf="${key}.${i}.${col(key)}"]`); ta && ta.closest('.hlr')?.classList.add('hide'); } });
-      let n = 0; card.querySelectorAll('.hlr:not(.hide) .hlno').forEach(e=>e.textContent = ++n);
-      const on = new Set(list.filter(r=>r && r.sys).map(r=>r[col(key)]));
-      const extra = list.filter(r=>r && r.sys && !L.some(i=>i.t===r[col(key)]));   /* ติ๊กไว้ก่อนแล้ว แต่ข้อมูลเปลี่ยน: ยังโชว์ให้เห็น */
-      if (!L.length && !extra.length) return; const okd = dis || list.some(r=>r && String(r[col(key)]||'').trim());   /* มีรายการแล้ว = ไม่บังคับเขียนมือ */
-      const rowsH = [...L.map(i=>i.t), ...extra.map(r=>r[col(key)])].map((t, j)=>`<label class="hv-ck"><input type="checkbox" data-hsys="${key}|${j}" ${on.has(t) ? 'checked' : ''} ${dis ? 'disabled' : ''}><span>${esc(t)}</span></label>`).join('');
-      const all = [...L.map(i=>i.t), ...extra.map(r=>r[col(key)])];
-      card.querySelector('.hll').insertAdjacentHTML('beforebegin', `<div class="hv-sys" data-k="${key}"><div class="hv-syh"><b>${key==='did' ? 'ระบบดึงจากงานหัวหน้างานกะนี้' : 'ระบบดึงงานที่ยังไม่เสร็จ'}</b><small>ติ๊กเลือกรายการ${key==='did' ? 'ที่ทำ' : 'ที่จะฝากกะถัดไป'}</small><span class="grow"></span>${dis ? '' : `<button type="button" class="hv-sya" data-hsysall="${key}">${all.every(t=>on.has(t)) ? 'ยกเลิกทั้งหมด' : 'เลือกทั้งหมด'}</button>`}</div>${rowsH}</div><div class="hv-syw">${okd ? '' : 'ติ๊กด้านบน หรือ'}${handOwnLbl(okd)}</div>`);
-      const bx = card.querySelector('.hv-sys');
-      const apply = picks => { const f = f19Of(hSel), c = col(key);
-        f[key] = [...(f[key]||[]).filter(r=>!r.sys && String(r[c]||'').trim()), ...picks.map(t=>({ [c]:t, sys:1 }))];
-        if (!f[key].some(r=>!r.sys)) f[key].push({});   /* เหลือช่องเขียนเองอย่างน้อย 1 ช่อง */
-        save(); renderHand(); };
-      bx.addEventListener('change', e=>{ if (!e.target.matches('[data-hsys]')) return; apply([...bx.querySelectorAll('[data-hsys]:checked')].map(c=>all[+c.dataset.hsys.split('|')[1]])); });
-      bx.addEventListener('click', e=>{ if (!e.target.closest('[data-hsysall]')) return; apply(all.every(t=>on.has(t)) ? [] : all); });
-    });
-  }
+  /* ---------- 3) งานที่หัวหน้างานกดจริงในกะนั้น → ใบส่งกะ (27/12 ผู้ใช้สั่ง) ----------
+     นับตามเวลาที่กดและคนที่กด ไม่ใช่ชั่วโมงของแถว (กะดึกตรวจแถวกะเช้า = งานของกะดึก) · หมดกะแล้วยังไม่มีกะต่อ นับต่ออีก 2 ชม.
+     did = ตรวจ / ตีกลับ / แก้ / ส่งเอกสาร / ตรวจใบส่งกะ · p5 = ที่ตีกลับแล้วพนักงานยังไม่แก้ */
+  window.shWork = function(k){
+    const nm = me().name, a = covAt(k), b = covAt(k, 1), did = [], p5 = [], D = store.docs || {};
+    const hit = at => { if (!at) return false; const t = new Date(at); if (t < a) return false; if (t < b) return true; if (t >= +b + 72e5) return false;
+      const h = String(at).slice(11,13)+':00', d = prodDateOf(t); return !handOwnK(d+'|'+shiftOf(h, d, 'sh').id); };
+    Object.keys(D).sort().forEach(d=>{ const rows = D[d].rows || {}, hs = HOURS.filter(h=>rows[h]), dt = `วันผลิต ${fmtDate(d)}`;
+      const rv = hs.filter(h=>rows[h].reviewer===nm && hit(rows[h]._rvAt)); if (rv.length) did.push({ k:'rv:'+d, what:`ตรวจเอกสาร WIP1 ${dt} · ${rv.length} แถว (ชม. ${hrRange(rv)})` });
+      (D[d].log || []).filter(l=>l.t==='sh_ret' && l.by===nm && hit(l.at)).forEach(l=>did.push({ k:'rt:'+d+l.at, what:`ตีกลับให้พนักงานแก้ ${dt} · ชม. ${hrRange(l.hs || [])}${l.note ? ` (${l.note})` : ''}` }));
+      hs.forEach(h=>logsOf(rows[h]).filter(l=>l.by===nm && hit(l.at)).forEach(l=>did.push({ k:'ed:'+d+h+l.at, what:`แก้บันทึก ${dt} · ชม. ${h}${l.why ? ` (${l.why})` : ''}` })));
+      const sn = SENT()[d]; if (sn && sn.by===nm && hit(sn.at)) did.push({ k:'sn:'+d, what:`ส่งเอกสาร WIP1 ${dt} ให้พนักงานสำนักงาน` });
+      const wt = hs.filter(h=>rows[h]._retSh && rows[h]._retSh.by===nm && hit(rows[h]._retSh.at) && !opFixed(rows[h])); if (wt.length) p5.push({ k:'wt:'+d, what:`รอพนักงานแก้เอกสาร WIP1 ${dt} · ชม. ${hrRange(wt)}` }); });
+    const H = window.handOpReal() || {};
+    Object.keys(H).sort().forEach(x=>{ const h = H[x], n = `${covName(x)} ${fmtDate(x.split('|')[0])}`;
+      (h.chkLog || []).filter(l=>['ok','ret'].includes(l.t) && l.by===nm && hit(l.at)).forEach(l=>did.push({ k:'hc:'+x+l.at, what:`ตรวจใบส่งกะ ${n} · ${l.t==='ok' ? 'ผ่าน' : 'ไม่ผ่าน'}${l.t==='ret' && l.note ? ` (${l.note})` : ''}` }));
+      if (h.chk && h.chk.st==='ret' && h.chk.by===nm && hit(h.chk.at)) p5.push({ k:'hw:'+x, what:`รอพนักงานแก้ใบส่งกะ ${n}` }); });
+    return { did, p5 };
+  };
 
   /* 23/12: เอาการล็อกเมนูจนกว่าจะกดรับกะออก (recvNeed/recvForce/recvHook) ให้เหมือนพนักงาน · เข้าระบบยังเจอหน้าส่งกะก่อน */
 
@@ -1349,11 +1330,6 @@
       .hv-tl li::before{content:"";position:absolute;left:6px;top:16px;bottom:0;width:2px;background:var(--line)}.hv-tl li:last-child::before{display:none}
       .hv-tl li>i{width:14px;height:14px;border-radius:50%;margin-top:4px;background:#9CCB5B}.hv-tl li.r>i{background:#D0473B}.hv-tl li.b>i{background:#3B6FB6}
       .hv-tl b{font-size:14.5px}.hv-tl .muted{font-size:13px}.hv-tlh,.hv-tln{font-size:13px;margin-top:3px}.hv-tln{color:#7A2B21}
-      .hv-sys{border:1px solid var(--line-soft);background:#FAFCF7;border-radius:12px;padding:10px 10px 6px;margin:14px 16px 0}
-      .hv-syh{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}.hv-syh b{font-size:13.5px;color:var(--forest)}.hv-syh small{color:var(--muted);font-size:12.5px}.hv-syh .grow{display:none}
-      .hv-sya{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--forest);border-radius:999px;padding:4px 12px;font-size:12.5px;font-weight:600;cursor:pointer}
-      .hv-ck{display:flex;align-items:flex-start;gap:10px;padding:7px 6px;line-height:1.5;color:var(--muted);border-radius:8px;font-size:14px;cursor:pointer}.hv-ck input{width:18px;height:18px;margin:2px 0 0;flex:none;accent-color:var(--forest)}
-      .hv-ck:hover{background:var(--tint)}.hv-ck:has(input:checked){color:var(--ink)}.hv-syw{font-size:12.5px;font-weight:600;color:var(--muted);margin:14px 16px -6px}
       .hv-tk[data-htank]{cursor:pointer}.hv-tk[data-htank]:focus-visible{outline:3px solid #9CCB5B;outline-offset:2px}
       @media (max-width:900px){.hv-tks{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
       @media (max-width:560px){.hv-tks{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
@@ -1410,7 +1386,7 @@
       const ep = t.closest('[data-pdf]'); if (ep){ e.stopPropagation(); return headPdf(ep.dataset.pdf); }
       const ex = t.closest('[data-xlsx]'); if (ex){ e.stopPropagation(); return headXlsx(ex.dataset.xlsx); }
       if (t.closest('[data-hback]')){
-        const xo = vid==='review' && role()==='sh' && st[vid].open ? info(st[vid].open) : null;
+        const xo = vid==='review' && role()==='sh' && st[vid].open && docOwn(st[vid].open) ? info(st[vid].open) : null;
         /* เตือนเฉพาะใบที่ยังเป็นงานของหัวหน้างาน: ยังไม่ตรวจ / ตรวจแล้วยังไม่ส่ง · ใบที่ส่งต่อหรือเสร็จสมบูรณ์แล้วไม่เตือน (แก้ 21/12) */
         const xw = xo && ((xo.s==='sh' || xo.s==='ret') && xo.pend.length > waitOp(xo).length ? 'ยังไม่ได้ตรวจใบนี้' : xo.s==='send' ? 'ตรวจแล้ว แต่ยังไม่ได้ส่งให้พนักงานสำนักงาน' : '');
         if (xw){
@@ -1620,7 +1596,7 @@
     const mine = nav.querySelector(`a[data-go="${isHd()?'sign':'review'}"]`); if (!mine) return;
     const g = t => { const d = document.createElement('div'); d.className = 'grp hv-grp'; d.textContent = t; return d; };
     nav.prepend(mine); nav.prepend(g(isHd()?'งานตรวจและลงนาม':'งานตรวจและส่ง'));
-    const hd2 = nav.querySelector('a[data-go="hand"]'); if (hd2){ const sp = hd2.querySelector('span'), nm = isHd() ? 'ประวัติการส่งรับกะ' : 'ส่งกะ'; if (sp && sp.textContent!==nm) sp.textContent = nm; } if (hd2) mine.after(hd2);
+    const hd2 = nav.querySelector('a[data-go="hand"]'); if (hd2){ const sp = hd2.querySelector('span'), nm = isHd() ? 'ประวัติกะ' : 'ส่งกะ'; if (sp && sp.textContent!==nm) sp.textContent = nm; } if (hd2) mine.after(hd2);
     const fm = !isHd() && nav.querySelector('a[data-go="forms"]:not(.hide)');
     if (fm){ const gb = g('งานบันทึก'); mine.after(gb); gb.after(fm); fm.after(g('ภาพรวม')); }
     else (hd2 || mine).after(g('ภาพรวม'));
@@ -1673,12 +1649,12 @@
     let over = '<div class="hv-none">ไม่มีข้อมูล</div>', notes = none, rets = none;
     if (x){
       const stTxt = ({ sh: () => `รอหัวหน้างานรับรอง ${x.pend.length} แถว`, send: () => 'รับรองครบ รอส่งพนักงานสำนักงาน', ret: () => 'หัวหน้าแผนกตีกลับ', of: () => 'รอพนักงานสำนักงานตรวจ', hd: () => 'รอหัวหน้าแผนกลงนาม', signed: () => `ลงนามแล้ว (${(x.sg||{}).by||''})` })[x.s]();
-      const shRows = SHIFTS.map(s=>{ const rec = s.hours.filter(h=>hasData(x.rows[h])).length, ho = handOf(d, s.id);
-        return `<tr><td>${s.name}</td><td>บันทึก ${rec}/8 ชม. · ${ho&&ho.by?'ส่งกะแล้ว':'ยังไม่ส่งกะ'}</td></tr>`; }).join('');
+      const shRows = shiftsFor(d, 'op').map(s=>{ const rec = s.hours.filter(h=>hasData(x.rows[h])).length, ho = handOf(d, s.id);
+        return `<tr><td>${s.name}</td><td>บันทึก ${rec}/${s.hours.length} ชม. · ${ho&&ho.by?'ส่งกะแล้ว':'รอส่งกะ'}</td></tr>`; }).join('');
       over = `<table class="hv-kv"><tr><td>สถานะเอกสาร</td><td>${esc(stTxt)}</td></tr>
         <tr><td>ตรวจทานแล้ว</td><td class="${x.pend.length?'bad':''}">${x.hs.length - x.pend.length} / ${x.hs.length} แถว</td></tr>${shRows}
         <tr><td>ชั่วโมงที่ไม่มีบันทึก</td><td>${x.closed ? x.empty.length+' ชม.' : '-'}</td></tr></table>`;
-      const ns = SHIFTS.map(s=>({ s, ho:handOf(d, s.id) })).filter(o=>o.ho && (o.ho.note||o.ho.recvNote));
+      const ns = shiftsFor(d, 'op').map(s=>({ s, ho:handOf(d, s.id) })).filter(o=>o.ho && (o.ho.note||o.ho.recvNote));
       if (ns.length) notes = `<table class="hv-kv">${ns.map(o=>`<tr><td>${o.s.name} · ${esc(o.ho.by||'')}</td><td>${esc(o.ho.note||'')}${o.ho.recvNote?`<br><span class="hv-none">รับกะ: ${esc(o.ho.recvNote)}</span>`:''}</td></tr>`).join('')}</table>`;
       const rr = [...x.ret.map(h=>({h, r:x.rows[h]._ret, t:'หัวหน้าแผนก → หัวหน้างาน'})), ...x.retSh.map(h=>({h, r:x.rows[h]._retSh, t:'หัวหน้างาน → พนักงาน'}))];
       if (rr.length) rets = `<table class="hv-kv">${rr.map(o=>`<tr><td>แถว ${o.h} · ${o.t}</td><td>${esc(o.r.reason||'')}</td></tr>`).join('')}</table>`;
@@ -1821,14 +1797,14 @@
     if (hsW.length && nRm < hsW.length) al.push(['y', `ค่าเกินเกณฑ์ยังไม่มี Remark ${hsW.length-nRm} จาก ${hsW.length} ชม.`]);
     const alerts = al.length ? `<ul class="hv-al">${al.slice(0,5).map(([c,t])=>`<li class="${c}">${esc(t)}</li>`).join('')}</ul>` : '<div class="hv-none">ไม่มีรายการที่ต้องดู</div>';
     /* การทำงานของพนักงานแต่ละกะ (เหมือนส่วน "แยกตามกะ" ของ Excel Dashboard) */
-    const shTb = `<table class="tb hv-shw"><thead><tr><th>กะ</th><th>บันทึก</th><th>ชั่วโมงที่ยังไม่กรอก</th><th>ผู้บันทึก</th><th>น้ำแป้งเข้า (TDS)</th><th>น้ำแป้งจ่ายออก (TDS)</th><th>%Yield</th><th>ค่าเกินเกณฑ์</th><th>ส่งกะ (พนักงาน)</th><th>หัวหน้างานตรวจ</th></tr></thead><tbody>${SHIFTS.map(sh=>{
+    const shTb = `<table class="tb hv-shw"><thead><tr><th>กะ</th><th>บันทึก</th><th>ชั่วโมงที่ยังไม่กรอก</th><th>ผู้บันทึก</th><th>น้ำแป้งเข้า (TDS)</th><th>น้ำแป้งจ่ายออก (TDS)</th><th>%Yield</th><th>ค่าเกินเกณฑ์</th><th>ส่งกะ (พนักงาน)</th><th>หัวหน้างานตรวจ</th></tr></thead><tbody>${shiftsFor(date, 'op').map(sh=>{
       const st = shiftStat(date, sh), hs = sh.hours.filter(h=>hasData(rows[h])); let a = 0, b = 0; _date = date;
       hs.forEach(h=>{ _h = h; a += V('tds103', rows[h])||0; b += V('tds104', rows[h])||0; });
       const y = a ? b/a*100 : null, ho = handOf(date, sh.id), who = [...new Set(hs.map(h=>rows[h].recorder).filter(Boolean))], rv = hs.filter(h=>rvd(rows[h])).length;
-      return `<tr><td><b>${esc(sh.name)}</b> <span class="muted mono">${shRange(sh)}</span></td><td>${hs.length}/8</td><td>${st.miss.length ? `<span class="hv-mlist">${st.miss.join(', ')}</span>` : '–'}</td><td>${who.map(esc).join(', ')||'–'}</td>
+      return `<tr><td><b>${esc(sh.name)}</b> <span class="muted mono">${shRange(sh)}</span></td><td>${hs.length}/${sh.hours.length}</td><td>${st.miss.length ? `<span class="hv-mlist">${st.miss.join(', ')}</span>` : '–'}</td><td>${who.map(esc).join(', ')||'–'}</td>
         <td class="mono">${hs.length?fx(a,2):'–'}</td><td class="mono">${hs.length?fx(b,2):'–'}</td><td class="mono">${y==null?'–':fx(y,1)+'%'}</td>
         <td>${hs.length?st.issues.length:'–'}</td>
-        <td>${ho&&ho.at?`${esc(ho.by)}${ho.recvBy?` → ${esc(ho.recvBy)}`:` · <span class="muted">${typeof hcTx==='function' ? hcTx(ho) : 'รอรับกะ'}</span>`}`:'<span class="muted">ยังไม่ส่งกะ</span>'}</td>
+        <td>${ho&&ho.at?`${esc(ho.by)}${ho.recvBy?` → ${esc(ho.recvBy)}`:` · <span class="muted">${typeof hcTx==='function' ? hcTx(ho) : 'รอรับกะ'}</span>`}`:'<span class="muted">รอส่งกะ</span>'}</td>
         <td>${hs.length?`${rv}/${hs.length}`:'–'}</td></tr>`; }).join('')}</tbody></table>`;
     /* 1) วัตถุดิบ → ผลผลิต · %Yield = ผลผลิต ÷ วัตถุดิบ */
     const C = (t, val, unit, sub='') => `<div class="hv-k"><div class="t">${t}</div><b>${val}<small>${unit}</small></b>${sub?`<em>${sub}</em>`:''}</div>`;

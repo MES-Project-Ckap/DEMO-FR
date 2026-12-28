@@ -38,7 +38,7 @@ const REQ = FORM.flatMap(s=>s.rows.flatMap(r=>r.fields)).filter(f=>f.req).map(f=
 const CARRY = ['material','phsp','flow103','brand','k','flow104','target'];
 /* ===== หน้ากรอกของพนักงานตามฟอร์มที่ออฟฟิศแก้ (เพิ่ม 22/12) =====
    EF() = FORM + layout ของฟอร์ม WIP1: คอลัมน์ที่ลบ → ไม่มีช่องให้กรอก · หัวคอลัมน์ที่เปลี่ยนชื่อ → ชื่อช่องเปลี่ยนตาม
-   คอลัมน์ที่เพิ่ม → ขั้นตอน "ข้อมูลเพิ่มเติม" (ก่อนลงชื่อ) ค่าเก็บที่ rows[h]['x_'+รหัสคอลัมน์] และแสดงในคอลัมน์นั้นของเอกสาร */
+   คอลัมน์ที่เพิ่ม → ช่องกรอกต่อจากคอลัมน์ทางซ้ายในกระดาษ ค่าเก็บที่ rows[h]['x_'+รหัสคอลัมน์] และแสดงในคอลัมน์นั้นของเอกสาร */
 const xCols = () => ((formLayout() || {}).cols || []).filter(c=>c && c.k);
 /* ชื่อคอลัมน์ที่เพิ่ม: ยังเป็นชื่อเริ่มต้น "คอลัมน์ใหม่ N" แต่ตั้งคำอธิบายไว้ → ใช้คำอธิบายเป็นชื่อ (หัวกระดาษ + หน้ากรอก) */
 /* ช่องที่ไม่อยู่ใน FIELDS แต่ต้องเทียบค่าเดิม/ค่าใหม่ในประวัติ: คอลัมน์ที่เพิ่ม + ลิตร NaOH/HCl */
@@ -61,11 +61,15 @@ function EF(){
   const L = formLayout(); if (!L) return FORM;
   const hid = new Set((L.hideCols || []).map(Number).map(i=>FIELDS[i] && FIELDS[i].k).filter(Boolean)), ren = flLabels(L);
   const out = FORM.map(s=>({ ...s, rows: s.rows.map(r=>({ ...r, fields: r.fields.filter(f=>!hid.has(f.k)).map(f=>ren[f.k] ? { ...f, label:ren[f.k] } : f) })).filter(r=>r.fields.length) })).filter(s=>s.rows.length);
-  const xc = xCols();
-  if (xc.length){ const at = out.findIndex(s=>s.rows.some(r=>r.fields.some(f=>f.k==='recorder' || f.k==='remark')));
-    const gs = []; xc.forEach(c=>{ const g = (c.grp || '').trim() || 'ช่องที่เพิ่ม'; let r = gs.find(x=>x.label===g); if (!r) gs.push(r = { label:g, fields:[] });
-      r.fields.push({ k:'x_'+c.k, label:xName(c), type:'text', x:1, ph:xDef(c) ? '' : (c.hint || '') }); });   /* หัวข้อ (col.grp) เดียวกัน = กลุ่มเดียวกัน */
-    out.splice(at < 0 ? out.length : at, 0, { short:'ข้อมูลเพิ่มเติม', guide:'ช่องที่พนักงานสำนักงานเพิ่มในฟอร์ม · กรอกถ้ามี', rows:gs }); }
+  /* คอลัมน์ที่เพิ่ม: ขึ้นต่อจากช่องของคอลัมน์ทางซ้ายในกระดาษ (ขั้นและกลุ่มเดียวกัน) · ตั้งหัวข้อไว้ = แยกกลุ่มถัดลงมาในขั้นเดียวกัน (26/12) */
+  const od = flColOrder(L), left = [], find = k => { for (const s of out) for (const r of s.rows){ const i = r.fields.findIndex(f=>f.k===k); if (i >= 0) return { s, r, i }; } return null; }, keyOf = k => k[0]==='n' ? 'x_'+((L.cols[+k.slice(1)] || {}).k) : (FIELDS[+k] || {}).k;
+  od.forEach((o, n)=>{ if (o[0]!=='n') return; const c = L.cols[+o.slice(1)]; if (!c || !c.k) return;
+    const f = { k:'x_'+c.k, label:xName(c), type:'text', x:1, ph:xDef(c) ? '' : (c.hint || '') }, g = (c.grp || '').trim().replace(/\s*\n\s*/g, ' '); let p = null, after = 1;
+    for (let i = n-1; i >= 0 && !p; i--) p = find(keyOf(od[i])); if (!p){ after = 0; for (let i = n+1; i < od.length && !p; i++) p = find(keyOf(od[i])); }
+    if (!p) return left.push(f);
+    if (!g || p.r.label===g) return p.r.fields.splice(p.i+after, 0, f);
+    p.s.rows.splice(p.s.rows.indexOf(p.r)+after, 0, { label:g, fields:[f] }); });
+  if (left.length) out.push({ short:'ข้อมูลเพิ่มเติม', guide:'ช่องที่พนักงานสำนักงานเพิ่มในฟอร์ม · กรอกถ้ามี', rows:[{ label:'ช่องที่เพิ่ม', fields:left }] });
   return out.map((s, i)=>({ ...s, no:i+1 }));
 }
 const reqK = () => { const v = new Set(EF().flatMap(s=>s.rows.flatMap(r=>r.fields)).filter(f=>f.req).map(f=>f.k)); return REQ.filter(k=>v.has(k)); };
@@ -90,6 +94,38 @@ function entSlot(){ const c = curSlot();
   entryPick = null; return c; }
 const isEditSaved = () => { try { const { date, hour } = entSlot(); return !!editing && hasData(getDoc(date).rows[hour]); } catch(e){ return false; } };   /* กำลังแก้ชั่วโมงที่บันทึกแล้ว */
 const isLate = () => !!entryPick && entSlot()!==null && (entSlot().hour!==curSlot().hour || entSlot().date!==curSlot().date);
+/* ตัดรอบตามกะ (27/12 ผู้ใช้สั่ง): พนักงานเข้าดูได้ทุกเวลา แต่กรอก/แก้ได้เฉพาะชั่วโมงของกะตัวเอง (หมดกะแล้วยังบันทึกย้อนหลังของกะตัวเองได้)
+   แถวที่ตัวเองบันทึก หรือแถวที่ถูกตีกลับ แก้ได้เสมอ · ปิดกติกานี้: ENTRY_SHIFT = false */
+const ENTRY_SHIFT = true;
+const entEarly = (date, hour) => { const k = date+'|'+shiftOf(hour, date).id; return covMine(k) && (now() < covAt(k) || !!covHold(k)); };   /* ควบไว้แล้ว แต่ยังไม่ถึงเวลา หรือยังไม่ส่งใบกะก่อน = ห้ามกรอก */
+/* กะถัดไปรับกะแล้ว = ดูได้อย่างเดียว ห้ามกรอก ห้ามแก้ (27/12 ผู้ใช้สั่ง) · แถวที่หัวหน้างานตีกลับยังแก้ได้ตามเดิม */
+const entRecv = (date, hour) => !!(HD()[date+'|'+shiftOf(hour, date).id] || {}).recvBy;
+/* ส่งกะแล้ว (รอตรวจ หรือสำเร็จ) = ห้ามกรอก ห้ามแก้ค่าของกะนั้น ทุกบทบาทที่ส่งกะ · ตรวจไม่ผ่าน = แก้ได้ (27/12 ผู้ใช้สั่ง) */
+const entSent = (date, hour) => ['wait','ok'].includes(hcSt(HD()[date+'|'+shiftOf(hour, date).id]));
+/* ส่งกะแล้วและควบกะถัดไปไว้ แต่ยังไม่ถึงเวลากะที่ควบ = ดูได้อย่างเดียว (27/12 ผู้ใช้สั่ง) */
+const entAhead = (date, hour) => { const k = date+'|'+shiftOf(hour, date).id, n = nextKeyOf(k); return !!(HD()[k] || {}).at && covMine(n) && now() < covAt(n); };
+function entLock(date, hour){
+  if (!ENTRY_SHIFT || myRole().id!=='op' || !me().sh) return false; const k = date+'|'+shiftOf(hour, date).id;
+  if (entSent(date, hour) || entRecv(date, hour) || entAhead(date, hour)) return !opRets(date).includes(hour);
+  if (handOwnK(k) && !entEarly(date, hour)) return false;   /* กะตัวเอง กะที่ควบ (ถึงเวลาแล้ว) หรือกะ 4-5 */
+  const r = getDoc(date).rows[hour]; return !(hasData(r) && (r._by===me().id || opRets(date).includes(hour)));
+}
+/* ควบกะไว้แต่ใบของกะก่อนหน้ายังไม่ส่ง: หน้าบันทึกเปิดชั่วโมงของกะนั้นให้กรอก/แก้เลย ไม่ขึ้นการ์ดบังฟอร์ม (27/12 ผู้ใช้สั่ง) · ชั่วโมงแรกที่ยังไม่บันทึก หรือชั่วโมงสุดท้ายของกะ */
+function entHeld(){
+  if (myRole().id!=='op' || !me().sh) return null; const n = covNowK(), g = handGate(), k = covMine(n) && covHold(n) || (g && covMine(g) ? covHold(g) || g : ''); if (!k || (HD()[k] || {}).at) return null;
+  const [date, sid] = k.split('|'), hs = shById(sid).hours.filter(h=>!entLock(date, h)), rows = getDoc(date).rows;
+  return hs.length ? { date, hour:hs.find(h=>!hasData(rows[h])) || hs.at(-1) } : null;
+}
+/* วันนั้นมีชั่วโมงที่คนนี้กรอก/แก้ได้ไหม (ปุ่ม "แก้ไข" ในหน้าเอกสาร) */
+const entAny = date => { const c = curSlot(), hs = date===c.date ? HOURS.slice(0, HOURS.indexOf(c.hour)+1) : HOURS; return hs.some(h=>!entLock(date, h)); };
+/* หัวหน้างาน: แก้ค่าในแถวได้เฉพาะกะของตัวเองหรือกะที่ควบ · กะอื่นดูได้อย่างเดียว (27/12 ผู้ใช้สั่ง) */
+const rowOwn = (date, hour) => !ENTRY_SHIFT || !me().sh || (!entSent(date, hour) && handOwnK(date+'|'+shiftOf(hour, date).id) && !entEarly(date, hour) && !entRecv(date, hour) && !entAhead(date, hour) && !(shWait() && date+'|'+shiftOf(hour, date).id===covNowK()));   /* ยังไม่ได้รับกะ = ตรวจเอกสารของกะนี้ไม่ได้ (28/12 ผู้ใช้สั่ง) */
+/* กรอกไม่ได้: ไม่ขึ้นการ์ดบอกกะในหน้าบันทึก (27/12 ผู้ใช้สั่ง · บอกในหน้าส่งกะแล้ว) เหลือแค่ปุ่มบันทึกย้อนหลังของกะตัวเอง · ' ' = ล็อก แต่ไม่มีปุ่ม */
+function entLockCard(date, hour, hs){   /* hs = ชั่วโมงที่ผ่านมาแล้วของวันนั้น */
+  const hk = date+'|'+shiftOf(hour, date).id, hp = covMine(hk) && covHold(hk); if (hp) return covWaitCard(hp);
+  const miss = shById(me().sh).hours.filter(h=>!entLock(date, h) && hs.includes(h) && !hasData(getDoc(date).rows[h]));
+  return miss.length ? `<button type="button" class="btn" data-hhgo="${date}|${miss[0]}">บันทึกย้อนหลังวันผลิต ${fmtDate(date)} (ค้าง ${miss.length} ชั่วโมง)</button>` : ' ';
+}
 const LATE_WHY = ['เครื่องจักรขัดข้อง จดในกระดาษแล้วคีย์ภายหลัง', 'ลืมบันทึกตามเวลา', 'กรอกค่าผิด กลับมาแก้ไข', 'ระบบ/อินเทอร์เน็ตใช้งานไม่ได้', 'ติดงานหน้างาน'];
 /* ค่าล่าสุดที่บันทึกไว้ก่อนชั่วโมงนี้ (ย้อนในวันเดียวกัน แล้วย้อนไปวันผลิตก่อนหน้า) */
 function lastKnown(date, hour, key){
@@ -167,7 +203,7 @@ function sysVal(f){
     if (f.k!=='phqc') return 'รอผล QC';
     return sv && sv._qcReq ? 'ส่งให้ QC แล้ว · รอผล' : 'ส่งให้ QC อัตโนมัติเมื่อบันทึก'; }
   if (f.lock) return slotEnd(h);
-  if (f.me) return me().name;
+  if (f.me){ const e = entSlot(); return entLock(e.date, h) ? '–' : me().name; }
   return '';
 }
 /* อัปเดตข้อความเตือนและค่าที่ระบบคำนวณในแท็บปัจจุบัน (ไม่วาดฟอร์มใหม่ ช่องที่กำลังพิมพ์ไม่หลุดโฟกัส) */
@@ -288,6 +324,24 @@ function setHrMeta(){
   const { date, hour } = curSlot(), sh = shiftOf(hour);
   m.innerHTML = `บันทึกของชั่วโมง <b class="mono">${hour}–${slotEnd(hour)} น.</b><span class="sep">·</span>${esc(sh.name)}`; m.title = 'วันผลิต '+fmtDate(date);
 }
+/* ปุ่มย้อนกลับ (27/12 ผู้ใช้สั่ง): กลับทีละขั้นในหน้าบันทึกของตัวเอง ไม่กระโดดไปเมนูเอกสาร WIP1
+   กำลังแก้ไข → หน้าสรุปของชั่วโมงนั้น · เปิดมาจากเอกสาร → เอกสารใบนั้น · ชั่วโมงอื่น → ชั่วโมงปัจจุบัน · หน้าแรกของเมนู = ไม่มีปุ่ม */
+function entBackTo(){
+  const { date, hour } = entSlot(), c = curSlot(), hd = entHeld();
+  if (isEditSaved()) return ['edit', `กลับไปชั่วโมง ${hour}–${slotEnd(hour)}`];
+  if (entFrom) return ['doc', 'กลับไปเอกสารวันผลิต '+fmtDate(entFrom)];
+  if ((date!==c.date || hour!==c.hour) && !(hd && hd.date===date && hd.hour===hour)) return ['now', 'กลับไปชั่วโมงปัจจุบัน'];
+  return null;
+}
+function entBack(leave){
+  const b = entBackTo(), { date, hour } = entSlot(); if (!b) return;
+  if (b[0]==='doc'){ const d = entFrom; setView('docs'); return viewDoc(d); }   /* ค่าที่กรอกค้างไว้ยังอยู่ (draft) เหมือนกดเปลี่ยนเมนู */
+  if (b[0]==='now' && dirty){ const c = curSlot(); return askHour(c.date, c.hour); }
+  if (b[0]==='edit' && dirty && !leave) return qcPop(`<div class="hd"><h3>ยังไม่ได้บันทึกการแก้ไข</h3><span class="muted">ชั่วโมง ${hour}–${slotEnd(hour)}</span></div><div class="bd"><p style="margin:0;line-height:1.7">ถ้าย้อนกลับ สิ่งที่แก้ไว้จะหาย</p></div>
+    <div class="ft"><button class="btn" data-qcx>อยู่หน้านี้ต่อ</button><button class="btn danger" data-entleave>ย้อนกลับโดยไม่บันทึก</button></div>`);
+  if (b[0]==='now') entryPick = null; else draftKey = '';
+  editing = false; dirty = false; renderEntry(); window.scrollTo(0, 0);
+}
 function renderEntry(){
   const { date, hour } = entSlot(); _date = date; setHrMeta(); if (typeof full24Label==='function') full24Label();
   const key = date+' '+hour;
@@ -303,35 +357,39 @@ function renderEntry(){
     return ok ? [ed || bk ? 'hyl' : 'hok', ed ? 'แก้ไขแล้ว' : bk ? 'บันทึกย้อนหลัง' : 'บันทึกแล้ว', now_] : now_ ? ['hnow', 'ชั่วโมงนี้', now_] : ['hno', 'ยังไม่บันทึก', now_]; };
   /* ดรอปดาวน์เลือกชั่วโมง แยกตามกะ · ล่าสุดอยู่บนสุด */
   const hOpt = h=>{ const x = hSt(h); return `<button type="button" role="option" aria-selected="${h===hour}" class="${x[0]==='hyl' ? 'yl' : ''}" data-hhgo="${pd}|${h}"><b>${h} – ${slotEnd(h)}</b><span class="${x[0]}">${x[1]}${x[2] && x[0]!=='hnow' ? ' · ชั่วโมงนี้' : ''}</span></button>`; };
-  const head = `${saved ? opRetBar(date, hour) : ''}<div class="hx ${late ? 'late' : ''}"><div class="hxt"><button type="button" class="dvback" data-entback title="${entFrom ? 'กลับไปเอกสารวันผลิต '+fmtDate(entFrom) : 'กลับไปรายการเอกสาร'}" aria-label="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button><span class="hxi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
+  const bk = entBackTo();
+  const head = `${saved ? opRetBar(date, hour) : ''}<div class="hx ${late ? 'late' : ''}"><div class="hxt">${bk ? `<button type="button" class="dvback" data-entback title="${bk[1]}" aria-label="ย้อนกลับ"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>` : ''}<span class="hxi"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg></span>
       <div><small>${late ? 'บันทึกย้อนหลัง' : 'บันทึกชั่วโมง'}</small><h2>${hour} – ${slotEnd(hour)}</h2></div>
-      <div class="hxr">${late ? `<button type="button" class="hxb" data-hrnow>กลับชั่วโมงปัจจุบัน (${cur.hour})</button>` : ''}<span>${esc(shiftOf(hour).name)} · วันผลิต ${fmtDate(date)}</span>
+      <div class="hxr">${late ? `<button type="button" class="hxb" data-hrnow>กลับชั่วโมงปัจจุบัน (${cur.hour})</button>` : ''}<span>${esc(shiftOf(hour, date, 'op').name)} · วันผลิต ${fmtDate(date)}</span>
       <div class="hxd" id="hrDd"><button type="button" class="hxs" data-hhdd aria-haspopup="listbox" aria-expanded="false" aria-label="เลือกชั่วโมง ตอนนี้ ${hour}–${slotEnd(hour)}">เลือกชั่วโมง<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg></button>
-        <div class="hxl" role="listbox" aria-label="เลือกชั่วโมง" hidden>${[...SHIFTS].reverse().map(x=>{ const hs = x.hours.filter(h=>pdHours.includes(h)).reverse(); return hs.length ? `<small>${esc(x.name)}</small>${hs.map(hOpt).join('')}` : ''; }).join('')}</div></div></div></div></div>`;
+        <div class="hxl" role="listbox" aria-label="เลือกชั่วโมง" hidden>${[...shiftsFor(pd, 'op')].reverse().map(x=>{ const hs = x.hours.filter(h=>pdHours.includes(h)).reverse(); return hs.length ? `<small>${esc(x.name)}</small>${hs.map(hOpt).join('')}` : ''; }).join('')}</div></div></div></div></div>`;
   if (wipOff()){ $('#formArea').innerHTML = `${head}<div class="card entoff" role="status"><h3>ฟอร์ม WIP1 ปิดใช้งานอยู่</h3><p>บันทึกหรือแก้ไขข้อมูลไม่ได้จนกว่าพนักงานสำนักงานจะเปิดใช้งานอีกครั้ง · ดูเอกสารเดิมได้ตามปกติ</p></div>`; renderToday(); renderShiftBar(); return; }
-  { const gk = !saved && !editing && date===cur.date && shiftOf(hour)===shiftOf(cur.hour) && handGate();   /* 23/12: ยังไม่ได้รับกะ = ยังกรอกของกะนี้ไม่ได้ · กรอกย้อนหลังของกะก่อนและแก้แถวที่ตีกลับได้ตามเดิม */
-    if (gk){ $('#formArea').innerHTML = head + handGateCard(gk, 1); renderToday(); renderShiftBar(); return; } }
+  if (saved && editing && entLock(date, hour)){ editing = false; dirty = false; draftKey = ''; }   /* เปิดแก้ค้างไว้แล้วส่งกะ = กลับเป็นดูอย่างเดียว */
+  let ro = !saved && entLock(date, hour) ? entLockCard(date, hour, pdHours) : '';   /* กรอกไม่ได้ = ฟอร์มครบทุกช่องแบบดูอย่างเดียว เหมือนพนักงานทุกคน (27/12 ผู้ใช้สั่ง) */
+  if (!ro){ const gk = !saved && !editing && date===cur.date && shiftOf(hour, date)===shiftOf(cur.hour, cur.date) && handGate();   /* 23/12: ยังไม่ได้รับกะ = ยังกรอกของกะนี้ไม่ได้ · กรอกย้อนหลังของกะก่อนและแก้แถวที่ตีกลับได้ตามเดิม */
+    if (gk) ro = handGateCard(gk, 1); }
   if (saved && !editing){ $('#formArea').innerHTML = head + donePanel(date, hour, saved); renderToday(); renderShiftBar(); return; }
   const edS = isEditSaved();
-  const lateBox = late || edS ? `<div class="latebox" id="lateBox">
+  const roTop = ro.includes('data-grecv') ? ro : (ro.match(/<button[\s\S]*<\/button>/) || [''])[0];   /* เหลือเฉพาะใบส่งกะที่รอรับ หรือปุ่มที่ต้องกด */
+  const lateBox = !ro && (late || edS) ? `<div class="latebox" id="lateBox">
       <div class="lbh"><span class="lbi">!</span><div><b>${edS ? 'แก้ไขข้อมูลที่บันทึกแล้ว' : 'บันทึกย้อนหลัง'}</b><small>${edS ? `ชั่วโมง ${hour}–${slotEnd(hour)} · ช่องที่แก้จะขึ้น<mark>สีเหลือง</mark>ในเอกสาร WIP1 · เก็บชื่อผู้แก้และหมายเหตุไว้ในประวัติ` : `ชั่วโมง ${hour}–${slotEnd(hour)} ผ่านไปแล้ว · แถวนี้จะขึ้น<mark>สีเหลือง</mark>ในเอกสาร WIP1`}</small></div></div>
       <div class="lbb"><div class="lbl">${edS ? 'หมายเหตุการแก้ไข' : 'เหตุผลที่บันทึกย้อนหลัง'} <span class="req">*</span> <small style="font-weight:400;color:var(--muted)">· แยกจากช่อง Remark ของชั่วโมง</small></div>
         <input id="lateMore" value="${esc(draft._lateMore || '')}" placeholder="เช่น เครื่องจักรขัดข้อง จดค่าในกระดาษแล้วมาคีย์ภายหลัง / กรอกค่าผิด กลับมาแก้ไข"></div></div>` : '';
   const EFm = EF(); if (etab >= EFm.length) etab = 0; const sec = EFm[etab], nx = EFm[etab+1];
-  $('#formArea').innerHTML = `${head}${lateBox}<div class="card formcard">
+  $('#formArea').innerHTML = `${head}${ro ? (roTop && `<div class="entro">${roTop}</div>`) : lateBox}<div class="card formcard${ro ? ' fro' : ''}">
     <div class="etabs" id="etabs">${etabsHtml()}</div>
     <div class="sguide"><span class="gno">ขั้นที่ ${etab+1}/${EFm.length}</span><div class="gtx"><b>${esc(sec.short)}</b><span>${esc(sec.guide||'')}</span></div>
-      <div class="gnext">${nx?`ถัดไป › <b>${esc(nx.short)}</b>`:'ถัดไป › <b>กดบันทึก แล้วตรวจสอบก่อนยืนยัน</b>'}</div></div>
+      <div class="gnext">${nx?`ถัดไป › <b>${esc(nx.short)}</b>`:ro?'ดูได้อย่างเดียว':'ถัดไป › <b>กดบันทึก แล้วตรวจสอบก่อนยืนยัน</b>'}</div></div>
     <div class="etabbody"><div class="fsec">
       ${sec.rows.map(r=>{ const fs = r.fields.map(fieldHtml).join(''); return fs ? `<div class="frow"><div class="rl">${esc(r.label)}</div><div class="fields">${fs}</div></div>` : ''; }).join('')}
     </div></div>
-    <div class="fbar"><span class="note" id="dirtyNote"></span><button type="button" class="btn ghost demobtn" data-edemo title="เดโม: เติมค่าตัวอย่างจากใบ Excel ลงทุกช่องที่พนักงานต้องกรอก">⚡ เติมข้อมูลตัวอย่าง</button><div class="grow"></div>
+    <div class="fbar">${ro ? '' : `<span class="note" id="dirtyNote"></span><button type="button" class="btn ghost demobtn" data-edemo title="เดโม: เติมค่าตัวอย่างจากใบ Excel ลงทุกช่องที่พนักงานต้องกรอก">⚡ เติมข้อมูลตัวอย่าง</button>`}<div class="grow"></div>
       ${editing?`<button class="btn big ghost" id="btnCancelEdit">ยกเลิกการแก้ไข</button>`:''}
       ${etab>0?`<button class="btn big" data-etab="${etab-1}">‹ ${esc(EFm[etab-1].short)}</button>`:''}
       ${nx?`<button class="btn big primary" data-etab="${etab+1}">ต่อไป: ${esc(nx.short)} ›</button>`
-        :`<button class="btn big primary" id="btnSave">${editing?'บันทึกการแก้ไข':'บันทึกข้อมูล'}</button>`}</div>
+        :ro ? '' : `<button class="btn big primary" id="btnSave">${editing?'บันทึกการแก้ไข':'บันทึกข้อมูล'}</button>`}</div>
   </div>`;
-  refreshForm(); updateDirty(); renderToday(); renderShiftBar();
+  refreshForm(); if (ro) document.querySelectorAll('#formArea .etabbody :is(input,select,textarea,button)').forEach(x=>x.disabled = true); else updateDirty(); renderToday(); renderShiftBar();
 }
 /* บันทึกชั่วโมงนี้แล้ว: แสดงผลสรุป + แก้ไขได้ตลอดวัน */
 function minsLeft(){ const n = now(); return 60 - n.getMinutes(); }
@@ -348,13 +406,13 @@ function donePanel(date, hour, r){
     <div class="dtop"><div class="dico">✓</div>
       <div class="dtx"><h3>บันทึกชั่วโมง ${hour}–${slotEnd(hour)} แล้ว</h3>
         <span class="dst ${iss.length?'warn':'ok'}">${iss.length?`⚠ มีค่าเกินเกณฑ์ ${iss.length} รายการ`:'✓ ค่าผ่านเกณฑ์ทั้งหมด'}</span></div>
-      <button class="dedit" id="btnEdit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>แก้ไขข้อมูลชั่วโมงนี้</button></div>
-    <div class="dmeta">${meta('ผู้บันทึก', esc(r.recorder||'–'))}${meta('บันทึกเมื่อ', esc((r._savedAt||'').slice(11,16))+' น.')}${meta('เวลา Run', esc(r.runStart||'–')+' – '+esc(r.runEnd||slotEnd(hour)))}${(logOf(r).length ? meta('แก้ไขล่าสุด', `<span class="dlate">${esc(logOf(r).slice(-1)[0].by)}</span>`) : meta('แก้ไข', 'ได้ตลอดวัน <small>(เลือกชั่วโมงด้านบน)</small>'))}</div>
+      ${entLock(date, hour) ? '' : `<button class="dedit" id="btnEdit"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>แก้ไขข้อมูลชั่วโมงนี้</button>`}</div>
+    <div class="dmeta">${meta('ผู้บันทึก', esc(r.recorder||'–'))}${meta('บันทึกเมื่อ', esc((r._savedAt||'').slice(11,16))+' น.')}${meta('เวลา Run', esc(r.runStart||'–')+' – '+esc(r.runEnd||slotEnd(hour)))}${(logOf(r).length ? meta('แก้ไขล่าสุด', `<span class="dlate">${esc(logOf(r).slice(-1)[0].by)}</span>`) : entLock(date, hour) ? meta('แก้ไข', entSent(date, hour) && !entRecv(date, hour) ? 'ส่งกะแล้ว ดูได้อย่างเดียว' : entRecv(date, hour) ? 'รับกะแล้ว ดูได้อย่างเดียว' : `เฉพาะ${esc(shiftOf(hour).name)}`) : meta('แก้ไข', 'ได้ตลอดวัน <small>(เลือกชั่วโมงด้านบน)</small>'))}</div>
     ${logOf(r).length ? `<div class="dsec">ประวัติการแก้ไข</div><div class="dlog">${logOf(r).slice().reverse().map(x=>`<div class="dlg"><span class="dlt ${x.type}">${x.type==='edit'?'แก้ไข':'บันทึกย้อนหลัง'}</span><b>${esc(x.by)}</b><span class="muted">${fmtDate(x.at.slice(0,10))} ${x.at.slice(11,16)} น.</span><div class="dlw">หมายเหตุ: ${esc(x.why||'–')}${x.f&&x.f.length?` <small class="muted">· ช่องที่แก้: ${esc(x.f.map(k=>(FIELDS.find(f=>f.k===k)||{}).short||k).join(', '))}</small>`:''}</div></div>`).join('')}</div>` : ''}
     <div class="dsec">ผลคำนวณของชั่วโมงนี้</div>
     <div class="dgrid">${grp('T103 รับน้ำแป้ง', it('m3_103','น้ำแป้งรับเข้า T245','m³')+it('tds103','TDS T103'))}${grp('เอนไซม์', it('actual','ใช้จริง','ลิตร')+it('diff','Diff','ลิตร'))}${grp('T104 ส่งออก', it('m3_104','ปริมาตรส่งออก','m³')+it('tds104','TDS T104'))}</div>
     ${iss.length?`<div class="dsec">ค่าที่เกินเกณฑ์</div><div class="dwl">${iss.map(f=>`<div class="dw"><i>!</i><b>${esc(f.short)}</b><span>${esc(warnOf(f,r,hour))}</span></div>`).join('')}</div>`:''}
-    <div class="dnext muted">${isLate() ? 'ชั่วโมงที่ผ่านมาแล้ว · เลือกชั่วโมงอื่นได้จากช่อง "เลือกชั่วโมง" ด้านบน หรือกดแถวในตารางเอกสาร' : `ชั่วโมงถัดไป (${slotEnd(hour)}–${slotEnd(slotEnd(hour))}) เริ่มกรอกได้เวลา ${slotEnd(hour)} น.`}</div>
+    <div class="dnext muted">${isLate() ? 'ชั่วโมงที่ผ่านมาแล้ว · เลือกชั่วโมงอื่นได้จากช่อง "เลือกชั่วโมง" ด้านบน หรือกดแถวในตารางเอกสาร' : entRecv(date, hour) ? 'กะนี้มีคนรับกะแล้ว ดูข้อมูลได้อย่างเดียว' : entSent(date, hour) && entLock(date, hour) ? 'ส่งกะแล้ว ดูข้อมูลได้อย่างเดียว' : entLock(date, slotEnd(hour)) && !entEarly(date, slotEnd(hour)) ? `ชั่วโมงถัดไปเป็นของ${esc(shiftOf(slotEnd(hour)).name)}` : `ชั่วโมงถัดไป (${slotEnd(hour)}–${slotEnd(slotEnd(hour))}) เริ่มกรอกได้เวลา ${slotEnd(hour)} น.`}</div>
   </div>`;
 }
 function updateDirty(){
@@ -370,7 +428,7 @@ function renderNow(){
   const names = ['ข้อมูลการผลิต','ตรวจสอบข้อมูล','บันทึกเสร็จสิ้น'];
   const sp = names.map((t,i)=>{ const n = i+1, st = step===3 || n<step ? 'done' : n===step ? 'on' : '';
     return `${i?`<span class="ln ${n<=step?'done':''}"></span>`:''}<div class="sp ${st}"><i>${st==='done'?'✓':n}</i>${t}</div>`; }).join('');
-  const sh = shiftOf(hour);
+  const sh = shiftOf(hour, date, 'op');
   const html = `<div class="ttl"><h2>บันทึกผลผลิต · ชั่วโมง ${hour}–${slotEnd(hour)}</h2><p>${esc(sh.name)} ${shRange(sh)} · วันผลิต ${fmtDate(date)} · ผู้บันทึก ${esc(me().name)}</p></div><div class="steps">${sp}</div>`;
   const el = $('#nowBar'); if (el.innerHTML !== html) el.innerHTML = html;
   const el2 = $('#editLeft'); if (el2) el2.textContent = minsLeft();

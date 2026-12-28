@@ -46,12 +46,16 @@ function sampleDoc(){
 }
 
 let store = load();
+/* แต่ละแท็บจำคนที่ล็อกอินของตัวเอง: เปิด QC กับพนักงานคนละแท็บได้ (ข้อมูลใช้ชุดเดียวกัน) */
+const TAB = KEY + '-tab';
+const tabMe = () => { try { sessionStorage.setItem(TAB, JSON.stringify([store.user, !!store.login])); } catch(e){} };
+try { const t = ls.get(KEY) && JSON.parse(sessionStorage.getItem(TAB)); if (t){ store.user = t[0]; store.login = t[1]; } } catch(e){}
 function load(){
   try { const s = JSON.parse(String(ls.get(KEY)).replace(/ออฟฟิศ(?= · | เดโม \d)|(?<="|แอดมิน \()ออฟฟิศ(?="|\))|(?<=ก่อนส่ง|WIP1 ให้)ออฟฟิศ/g, 'พนักงานสำนักงาน'));   /* 23/12 เปลี่ยนคำเรียกตำแหน่ง: ข้อมูลที่บันทึกไว้ก่อนหน้าใช้คำเดิม */ if (s && s.docs){ s.settings = Object.assign(structuredClone(DEFAULT_SETTINGS), s.settings); s.hand = s.hand || {}; s.user = s.user || 'op1'; return s; } } catch(e){}
   return { docs:{ [SAMPLE_DATE]: sampleDoc() }, settings: structuredClone(DEFAULT_SETTINGS), user:'op1',
     hand:{ [SAMPLE_DATE+'|A']: { by:'สมชาย ใจดี', at:`${SAMPLE_DATE}T16:02:00`, note:'14:00 %DS T104 ต่ำ (26.40) แจ้ง QC แล้ว · 15:00 หยุดเดินเครื่องล้างไลน์ ไม่ได้บันทึก' } } };
 }
-function save(){ try { histSnap(); } catch(_){} ls.set(KEY, JSON.stringify(store)); }   /* histSnap: เก็บประวัติการตีกลับไว้ก่อนระบบลบเมื่อแก้เสร็จ */
+function save(){ try { histSnap(); } catch(_){} try { qcSync(); } catch(_){} tabMe(); ls.set(KEY, JSON.stringify(store)); }   /* histSnap: เก็บประวัติการตีกลับไว้ก่อนระบบลบเมื่อแก้เสร็จ */
 /* ผู้ใช้ที่เข้าระบบ (เดโม: สลับได้จากกล่องชื่อด้านล่างเมนู) · ใช้ลงชื่อผู้บันทึก/ผู้ทบทวนอัตโนมัติ */
 const ROLES = [
   {id:'op', name:'พนักงาน',     desc:'บันทึกผลผลิตรายชั่วโมง', views:['dash','entry','hand'], start:'entry', icon:'<path d="M4 20h4L19 9l-4-4L4 16z"/>'},

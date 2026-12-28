@@ -80,17 +80,36 @@ function warnOf(f, r, h){ _h = h; return f.check ? f.check(r) : ''; }
 const hasData = r => !!r && Object.keys(r).some(k=>!k.startsWith('_') && k!=='recStatus' && r[k]!=='' && r[k]!=null);
 /* คิวส่งตรวจ QC: พนักงานบันทึกชั่วโมงแล้ว (มี _qcReq) แต่ QC ยังไม่ใส่ pHQC · ใช้ได้ทั้งไฟล์หลักและ qc.js */
 const QC_FIELDS = ['phqc','_qcBy','_qcAt'];
-/* ผล QC ส่วน WIP1 = ถัง T104 %DS · มาจากหน้า "ผลตรวจ QC" (qc.js: store.qc.sheet[วันผลิต][ชั่วโมง].t104ds)
-   QC ตรวจ T104 ทุก 2 ชม. → ใช้ผลล่าสุดย้อนหลังไม่เกิน 3 ชม. ในวันผลิตเดียวกัน · pHQC ยังให้ QC กรอกที่เอกสาร WIP1 ตามเดิม */
+/* ลิงก์ผล QC → เอกสารพนักงาน (27/12 ผู้ใช้สั่งให้ตรงกันเสมอ) · ใบ QC (store.qc.sheet[วันผลิต][ชั่วโมง]) เป็นต้นทางที่เดียว
+   T104 %DS → ds104 : ชั่วโมงที่ QC ยังไม่มีผล ใช้ผลล่าสุดย้อนหลังไม่เกิน 3 ชม. (ใช้คำนวณ Sg./TDS) แล้วเปลี่ยนเป็นผลจริงเมื่อ QC กรอก
+   T104 pH  → pHQC  : ชั่วโมงที่เป็นรอบตรวจ ใช้ผลของชั่วโมงนั้นเท่านั้น · ชั่วโมงที่ไม่ใช่รอบตรวจ ใช้ผลล่าสุดเหมือน %DS
+   QC ใส่เหตุผลที่ไม่มีผลตรวจ (ข้อความ) = ไม่มีค่า ไม่ย้อนไปใช้ผลก่อนหน้า */
+const qcDue = (date, h) => { try { return window.QC_EXT.due(date, h); } catch(e){ return HOURS.indexOf(h) % 2 === 1; } };
 function qcLab(date, hour){ const sh = (store.qc && store.qc.sheet && store.qc.sheet[date]) || {}, i = HOURS.indexOf(hour);
-  const find = k => { for (let b = 0; b < 4 && i-b >= 0; b++){ const h = HOURS[i-b], v = sh[h] && sh[h][k]; if (v!=null && v!=='' && num(v)!=null) return { h, v:String(v), by:sh[h]._by, at:sh[h]._at }; } return null; };
-  const ds = find('t104ds'), ph = find('t104ph');
-  return ds || ph ? { h:(ds||ph).h, ds:ds && ds.v, ph } : null; }
-/* ผล QC T104: %DS → ds104 · pH → pHQC (ช่องที่เดิมรอ QC กรอกที่เอกสาร WIP1) */
-function applyQcLab(x, date, hour){ const q = qcLab(date, hour); if (!q) return x;
-  if (q.ds){ x.ds104 = q.ds; x._qcDs104At = new Date().toISOString(); }
-  if (q.ph && (x.phqc==null || x.phqc==='')){ x.phqc = q.ph.v; x._qcBy = q.ph.by; x._qcAt = q.ph.at; }
-  x._qcFrom = q.h; return x; }
+  const find = (k, back) => { for (let b = 0; b <= back && i-b >= 0; b++){ const h = HOURS[i-b], v = sh[h] && sh[h][k]; if (v==null || v==='') continue;
+    return num(v)==null ? null : { h, v:String(v), by:((sh[h]._fb || {})[k] || {}).by || sh[h]._by, at:sh[h]._at, real:!!(sh[h]._fb && sh[h]._fb[k]) }; } return null; };
+  const ds = find('t104ds', 3), ph = find('t104ph', qcDue(date, hour) ? 0 : 3);
+  return ds || ph ? { h:(ds||ph).h, ds:ds && ds.v, ph, dsx:ds } : null; }
+/* ใส่ผล QC ลงแถวเดียว · _qcL = ผลที่ส่งมาล่าสุด (ชั่วโมง=ค่า) → QC แก้หรือลบ ค่าตามทันที แต่ไม่ทับค่าที่หัวหน้าแก้เองหลังจากนั้น */
+function qcLink(r, date, hour){
+  const q = qcLab(date, hour) || {}, today = date===curSlot().date, L = r._qcL || {}; let n = 0;
+  if (today && r.phqc && !r._qcBy && !L.phqc){ delete r.phqc; if (!r._qcReq) r._qcReq = r._savedAt || new Date().toISOString(); n++; }   /* ค่าตัวอย่างที่ QC ไม่ได้กรอก */
+  [['ds104', q.dsx], ['phqc', q.ph]].forEach(([k, s])=>{
+    const src = s ? s.h+'='+s.v : '', blank = r[k]==null || r[k]==='';
+    if (L[k] ? L[k]===src : !s || !(blank || (s.h===hour && (today || s.real)))) return;
+    if (s) { r[k] = s.v; L[k] = src; } else { delete r[k]; delete L[k]; }
+    if (k==='ds104'){ if (s) r._qcDs104At = s.at || new Date().toISOString(); else delete r._qcDs104At; }
+    else { if (s){ r._qcBy = s.by; r._qcAt = s.at; } else { delete r._qcBy; delete r._qcAt; } if (!r._qcReq) r._qcReq = r._savedAt || s && s.at; }
+    r._qcL = L; n++; });
+  return n;
+}
+/* พนักงานยังไม่บันทึกชั่วโมงนั้น: เอกสารพนักงานโชว์ pHQC / %DS T104 ที่ QC กรอกของชั่วโมงนั้นไว้ก่อน (28/12 ผู้ใช้สั่ง · แสดงอย่างเดียว ไม่นับว่าพนักงานบันทึกแล้ว) */
+function qcPre(date, hour){ const q = qcLab(date, hour), o = {}; if (!q) return o;
+  if (q.dsx && q.dsx.h===hour) o.ds104 = q.dsx.v; if (q.ph && q.ph.h===hour) o.phqc = q.ph.v; return o; }
+function applyQcLab(x, date, hour){ const q = x._qcReq; qcLink(x, date, hour); if (!q) delete x._qcReq; return x; }   /* ฟอร์มที่ยังไม่บันทึก: ยังไม่เข้าคิว QC */
+/* ทุกแถวที่บันทึกแล้ว · เรียกใน save() จึงตรงกันไม่ว่าใครบันทึกก่อน */
+function qcSync(){ const t = curSlot().date, ds = new Set([t, ...Object.keys((store.qc && store.qc.sheet) || {})]); let n = 0;
+  ds.forEach(d=>{ const rows = (store.docs[d] || {}).rows; if (rows) HOURS.forEach(h=>{ if (hasData(rows[h])) n += qcLink(rows[h], d, h); }); }); return n; }
 /* เดโม: ผล QC T104 ตัวอย่างของวันผลิตปัจจุบัน (ค่าจากรายงาน QC 14-11-26) ใส่ครั้งเดียวต่อวัน เฉพาะรอบที่ผ่านมาแล้ว */
 /* Batch ST: ยังไม่ใช้ (รอสรุป) · ล้างค่าที่เคยเติมไว้ในข้อมูลเดโมครั้งเดียว */
 function clearBatchST(){ if (store._noBatchST) return; Object.values(store.docs||{}).forEach(d=>Object.values(d.rows||{}).forEach(r=>{ if (r) delete r.batchST; })); store._noBatchST = 1; save(); }

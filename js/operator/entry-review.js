@@ -85,6 +85,7 @@ function confirmSave(){
   if (wipOff()){ closeReview(); renderEntry(); return toast('ฟอร์ม WIP1 ปิดใช้งานอยู่ บันทึกไม่ได้'); }
   const { date, hour } = entSlot();
   if (draftKey !== date+' '+hour){ closeReview(); renderEntry(); return; }
+  if (entLock(date, hour)){ closeReview(); renderEntry(); return toast(entRecv(date, hour) ? 'กะนี้มีคนรับกะแล้ว ดูได้อย่างเดียว' : entSent(date, hour) ? 'ส่งกะแล้ว ดูได้อย่างเดียว' : `ชั่วโมงนี้เป็นของ${shiftOf(hour, date).name} บันทึกไม่ได้`); }
   const n = now(), old = getDoc(date).rows[hour];
   draft._savedAt = ymd(n)+'T'+n.toTimeString().slice(0,8);
   draft.recorder = me().name; draft._by = me().id; draft.runEnd = slotEnd(hour);
@@ -127,8 +128,8 @@ document.addEventListener('keydown', e=>{ if (reviewOpen && e.key==='Escape') cl
 function editDay(dt){
   const c = curSlot(); setView('entry');
   { const rt = opRets(dt); if (rt.length) return pickHour(dt, rt[0]); }   /* มีชั่วโมงที่ถูกตีกลับ: เปิดชั่วโมงนั้นก่อน */
-  if (dt===c.date){ if (entryPick) pickHour(c.date, c.hour); return; }
-  const rows = getDoc(dt).rows || {}, last = [...HOURS].reverse().find(h=>hasData(rows[h])) || HOURS[0];
+  if (dt===c.date){ if (entHeld()) return; if (entryPick) pickHour(c.date, c.hour); return; }
+  const rows = getDoc(dt).rows || {}, back = [...HOURS].reverse(), last = back.find(h=>hasData(rows[h]) && !entLock(dt, h)) || back.find(h=>hasData(rows[h])) || HOURS[0];   /* เปิดชั่วโมงที่ตัวเองแก้ได้ก่อน */
   pickHour(dt, last);
 }
 function askHour(date, hour){   /* มีข้อมูลค้าง: ถามในหน้า (confirm() ใช้บนลิงก์ claude.ai ไม่ได้) */

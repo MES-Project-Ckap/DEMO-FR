@@ -9,13 +9,15 @@ function setView(v){
   if (v==='arch' && view!=='docs'){ arHandK = ''; arGroup = ''; arFolder = ''; arMonth = ''; arQ = ''; }   /* กดเมนูคลังเอกสาร = กลับหน้าแรกของคลัง (กลับจากดูเอกสาร = อยู่โฟลเดอร์เดิม) */
   if (v==='arch' || v==='dash'){ if (adArch !== (v==='arch')){ hTab = v==='arch' ? 'all' : 'rv'; atJob = hTab; atPg = 0; } adArch = v==='arch'; }   /* คลังเอกสาร ใช้หน้ารายการเดียวกับ ตรวจและติดตามเอกสาร */
   const pv = v==='arch' ? 'dash' : v==='sum' && myRole().id==='ad' ? 'adrec' : v;   /* ออฟฟิศ: งานบันทึก = หน้าว่างไว้ก่อน (ไม่ใช้แดชบอร์ดสรุป) */
+  if (v==='hand' && view!=='hand') handFrom = view;
   if (v==='entry' && view!=='entry') entFrom = view==='docs' ? docCur : '';
+  if (v==='entry' && !entryPick && !dirty) entryPick = entHeld();
   view = pv; setHrMeta();
   document.querySelectorAll('.nav a').forEach(a=>a.classList.toggle('on', a.dataset.go===v || (v==='docs' && a.dataset.go===(adArch ? 'arch' : 'dash')) || (v==='qc' && myRole().id==='ad' && a.dataset.go==='dash')));
   const xv = extViews().find(x=>x.id===v);
   ['home','dash','entry','docs','settings','qc','sum','biz','hand','adrec', ...extViews().map(x=>x.id)].forEach(x=>$('#v-'+x).classList.toggle('hide', x!==pv));
   const isAd = myRole().id==='ad'; $('#qcBackAd').classList.toggle('hide', !(isAd && v==='qc'));
-  $('#pageTitle').textContent = v==='qcreview' ? ({ ad:'เอกสารรอตรวจรับ', qm:'เอกสารรออนุมัติ' }[myRole().id] || xv.label) : xv ? xv.label : isAd && ({ dash:1, arch:1, docs:1, sum:1 })[v] ? { dash:'ตรวจและติดตามเอกสาร', arch:'คลังเอกสาร', docs:adArch ? 'คลังเอกสาร' : 'ตรวจและติดตามเอกสาร', sum:'งานบันทึก' }[v] : { home:'แดชบอร์ด', dash:'เอกสาร WIP1', entry:'บันทึกการผลิต', docs:'เอกสาร WIP1', settings:'ตั้งค่า · เกณฑ์ควบคุม', qc:'ผลตรวจ QC', sum:'สรุปผล WIP1', biz:'แดชบอร์ดการผลิต', hand:myRole().id==='hd' ? 'ประวัติการส่งรับกะ' : 'ส่งกะ · บันทึกส่งมอบงานระหว่างกะ' }[v];
+  $('#pageTitle').textContent = v==='qcreview' ? ({ ad:'เอกสารรอตรวจรับ', qm:'เอกสารรออนุมัติ' }[myRole().id] || xv.label) : xv ? xv.label : isAd && ({ dash:1, arch:1, docs:1, sum:1 })[v] ? { dash:'ตรวจและติดตามเอกสาร', arch:'คลังเอกสาร', docs:adArch ? 'คลังเอกสาร' : 'ตรวจและติดตามเอกสาร', sum:'งานบันทึก' }[v] : { home:'แดชบอร์ด', dash:'เอกสาร WIP1', entry:'บันทึกการผลิต', docs:'เอกสาร WIP1', settings:'ตั้งค่า · เกณฑ์ควบคุม', qc:'ผลตรวจ QC', sum:'สรุปผล WIP1', biz:'แดชบอร์ดการผลิต', hand:myRole().id==='hd' ? 'ประวัติกะ' : 'ส่งกะ · บันทึกส่งมอบงานระหว่างกะ' }[v];
   if (xv){ try { xv.render($('#v-'+v)); } catch(e){ console.error('ext render '+v, e); } }
   if (v==='qc' && window.QC_EXT && window.QC_EXT.page){ try { window.QC_EXT.page($('#v-qc')); } catch(e){ console.error('qc.js page', e); } }
   qcRetBar(v);
@@ -62,7 +64,7 @@ $('#formArea').addEventListener('click', e=>{
   if (tb){ const to = Number(tb.dataset.etab);
     if (to > etab){ for (let i = etab; i < to; i++){ const er = tabErrs(i); if (er.length){ er.forEach(f=>touched.add(f.k)); if (i!==etab){ etab = i; renderEntry(); } else refreshForm(); toast(`แก้ค่าที่ผิดก่อน: ${er.map(f=>f.label).join(', ')}`); document.querySelector(`#formArea .f.err input, #formArea .f.err .tpbtn`)?.focus(); return; } } }
     etab = to; renderEntry(); window.scrollTo(0,0); return; }
-  if (e.target.closest('#btnEdit')){ draft = structuredClone(getDoc(entSlot().date).rows[entSlot().hour]); delete draft._lateWhy; delete draft._lateMore; editing = true; dirty = false; etab = 0; touched = new Set(); renderEntry(); return; }
+  if (e.target.closest('#btnEdit')){ if (entLock(entSlot().date, entSlot().hour)) return renderEntry(); draft = structuredClone(getDoc(entSlot().date).rows[entSlot().hour]); delete draft._lateWhy; delete draft._lateMore; editing = true; dirty = false; etab = 0; touched = new Set(); renderEntry(); return; }
   if (e.target.closest('[data-hrnow]')){ if (dirty){ const c = curSlot(); return askHour(c.date, c.hour); } entryPick = null; editing = false; dirty = false; renderEntry(); window.scrollTo(0,0); return; }
   const lw = e.target.closest('[data-latewhy]'); if (lw){ draft._lateCat = lw.dataset.latewhy; lateSync(); dirty = true; const y = window.scrollY; renderEntry(); window.scrollTo(0, y); if (draft._lateCat==='อื่น ๆ') $('#lateMore')?.focus(); return; }
   if (e.target.closest('#btnCancelEdit')){ editing = false; dirty = false; draftKey = ''; renderEntry(); return; }
@@ -75,7 +77,8 @@ document.addEventListener('click', e=>{
   const dp = e.target.closest('[data-docpdf]')?.dataset.docpdf; if (dp) return exportPdfMany([dp]);   /* จากคลัง: ใบเดียวกับหน้าดูเต็มหน้า / พิมพ์ */
   const xls = e.target.closest('[data-xlsx]')?.dataset.xlsx; if (xls) return exportXlsx(xls);
   const vw = e.target.closest('[data-view]')?.dataset.view; if (vw){ if (view!=='docs') setView('docs'); return viewDoc(vw); }
-  if (e.target.closest('[data-entback]')){ const d = entFrom; if (!d) return setView('dash'); setView('docs'); return viewDoc(d); }   /* ค่าที่กรอกค้างไว้ยังอยู่ (draft) เหมือนกดเปลี่ยนเมนู */
+  if (e.target.closest('[data-entback]')) return entBack();
+  if (e.target.closest('[data-entleave]')){ qcPopClose(); return entBack(1); }
   const dve = e.target.closest('[data-dvedit]'); if (dve) return editDay(dve.dataset.dvedit);   /* พนักงาน: ปุ่มแก้ไขอยู่ในหน้าเอกสาร (ย้ายจากตาราง 23/12) */
   if (e.target.closest('#btnBack')) return setView(adArch && myRole().id==='ad' ? 'arch' : 'dash');
   if (e.target.id==='btnFullDoc'){ const d = curSlot().date; setView('docs'); return viewDoc(d); }

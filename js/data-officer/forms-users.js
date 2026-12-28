@@ -1,4 +1,4 @@
-/* ===== ออฟฟิศ: จัดการฟอร์มเอกสาร · จัดการบัญชีผู้ใช้ (เก็บใน store.adm) ===== */
+/* ===== ออฟฟิศ: จัดการฟอร์มเอกสาร (เก็บใน store.adm) · จัดการบัญชีผู้ใช้ อยู่ใน js/core/account.js ===== */
 window.ADM_EXT = (()=>{
   const A = () => { store.adm = store.adm || {}; const a = store.adm; a.users = a.users || {}; a.added = a.added || []; a.forms = a.forms || null; return a; };
   const ROLE_NM = r => (ROLES.find(x=>x.id===r)||{}).name || r;
@@ -16,7 +16,7 @@ window.ADM_EXT = (()=>{
   const defForms = () => [{ id:'wip1', code:'F-FR-XXX', name:'WIP1 บันทึกการควบคุม Work in-process 1', dept:'แผนกโรงน้ำเชื่อม', rev:'00', eff:'2026-12-01', freq:'รายชั่วโมง · 24 ชม./วัน', on:true, sys:true }];
   const forms = () => { const a = A(); if (!a.forms) a.forms = defForms(); return a.forms; };
   const pop = html => { let p = $('#admPop'); if (!p){ p = document.createElement('div'); p.id = 'admPop'; document.body.appendChild(p); } p.innerHTML = `<div class="box">${html}</div>`; p.classList.remove('hide'); };
-  const popClose = () => { gD = null; UP = null; $('#admPop')?.classList.add('hide'); };
+  const popClose = () => { gD = null; UP = null; fDraft = null; fMove = null; fMode = ''; $('#admPop')?.classList.add('hide'); };
   const hd = (t, sub) => `<div class="hd"><div><h3>${t}</h3>${sub ? `<small>${sub}</small>` : ''}</div><button type="button" class="x" data-adx aria-label="ปิด">×</button></div>`;
 
   /* ---------- ฟอร์มเอกสาร ---------- */
@@ -27,8 +27,23 @@ window.ADM_EXT = (()=>{
   /* แก้ไข / ลบ อยู่ในหน้าต่างดูฟอร์ม (24/12): ต้องเปิดดูก่อน ในตารางมีแค่ปุ่มดู */
   const fAct = (k, t, attr, f) => `<button type="button" class="btn fact ${k}" ${attr}="${f.id}"><svg viewBox="0 0 24 24" aria-hidden="true">${FIC[k]}</svg>${t}</button>`;
   const fActs = f => fAct('del', 'ลบฟอร์ม', 'data-adfdel', f) + fAct('edit', 'แก้ไขฟอร์ม', 'data-adfedit', f);
+  /* ประเภท (f.kind) = ชื่อแผ่นงานตอนอัปโหลด เช่น WIP 1 · IX Fx · "WIP1" กับ "WIP 1" นับเป็นประเภทเดียวกัน (26/12) */
+  const kNorm = t => { const n = String(t || '').trim().replace(/\s+/g, ' '), m = n.match(/^wip[\s-]*(\d+)/i); return m ? 'WIP '+(+m[1]) : n; };
+  const fGrp = f => kNorm(f.kind || f.name) || f.code, fGk = f => fGrp(f).toLowerCase(), fName = f => f.sys ? f.name.replace(/^WIP\s*1\s+(?=บันทึก)/, '') : f.name;
+  /* ชื่อฟอร์มบนหัวเอกสาร: หาใน 5 แถวแรกของกระดาษ · ไม่เจอคืนค่าว่าง (ใช้ชื่อแผ่นงานแทน) */
+  function docTitle(d){
+    const NO = /บริษัท|แผนก|รหัสเอกสาร|วันผลิต|วันที่|Shift Date|^(ผู้|Date\b)|บันทึกโดย|^F-[A-Z]{2}-/i, TH = /^(แบบ|ใบ|การ)?(บันทึก|รายงาน|สรุป|ฟอร์ม|ตรวจ)/, EN = /\b(RECORD|REPORT|CHECK ?SHEET|LOG ?SHEET|FORM)\b/i;
+    const pick = n => [...new Set(d.G.slice(0, n).flat())].map(k=>String((d.C[k] || {}).t || '').split('\n').map(x=>x.trim().replace(/\s+/g, ' ')).filter(x=>x && !NO.test(x)).join(' ').replace(/''/g, '"').replace(/[\s.…_]{3,}$/, '')).filter(x=>x && x.length <= 120 && !/^(true|false|(แบบ|ใบ|การ)?บันทึก(ข้อมูล)?)$/i.test(x)), ts = pick(5);
+    const i = ts.findIndex(x=>TH.test(x) || EN.test(x));
+    if (i < 0) return d.G.slice(0, 3).flat().some(k=>/บริษัท/.test((d.C[k] || {}).t || '')) ? pick(2).find(x=>/[A-Za-zก-ฮ]{4}/.test(x) && !/:$/.test(x)) || '' : '';   /* หัวไม่มีคำว่าบันทึก เช่น Rotary Vacuum Filter = ข้อความแรกบนหัวเอกสาร */
+    const a = ts[i], b = ts[i+1] || '';
+    return !/[A-Za-z]/.test(a) && EN.test(b) && !TH.test(b) ? a+' '+b : a;   /* ชื่อไทยกับอังกฤษอยู่คนละช่อง */
+  }
+  /* ฟอร์มที่อัปโหลดไว้ก่อน 26/12 ใช้ชื่อแผ่นงานเป็นชื่อฟอร์ม → ย้ายไปเป็นประเภท แล้วใช้ชื่อบนหัวเอกสาร (ทำครั้งเดียวต่อฟอร์ม) */
+  function kindFix(){ let ch = false; forms().forEach(f=>{ if (f.kind) return; ch = true; f.kind = fGrp(f); const t = f.src && f.doc && !/บันทึก|record/i.test(f.name) ? docTitle(f.doc) : ''; if (t){ f.name = t; if (f.doc.C['h:name']) f.doc.C['h:name'].t = t; } }); if (ch) save(); }
+  const fGroups = fs => { const o = []; fs.forEach(f=>{ const k = fGk(f); let g = o.find(x=>x.k===k); if (!g) o.push(g = { k, t:fGrp(f), fs:[] }); g.fs.push(f); }); const w = g => +(g.k.match(/^wip (\d+)$/) || [0, 1e9])[1]; return o.sort((a, b)=>w(a)-w(b)); };
   function renderForms(el){
-    fEl = el = el || fEl; const fs = forms(); if (!fs.some(f=>f.id===fPick)) fPick = ''; const nOf = k => fs.filter(f=>fState(f)===k).length;
+    fEl = el = el || fEl; kindFix(); const fs = forms(); if (!fs.some(f=>fGk(f)===fPick)) fPick = ''; const nOf = k => fs.filter(f=>fState(f)===k).length;
     const ic = (d, w=1.8) => `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     /* หน้าตาเดียวกับหน้า "ตรวจและติดตามเอกสาร": การ์ด .hstat + แถบเครื่องมือ .htools + ตาราง .htb */
     const CARDS = [['all','ทั้งหมด',fs.length,'<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5"/>'], ['on','ใช้งานอยู่',nOf('on'),'<path d="M20 6 9 17l-5-5"/>'], ['draft','ร่าง',nOf('draft'),'<path d="M4 20l.9-4.1L16.2 4.6a1.8 1.8 0 0 1 2.6 0l.6.6a1.8 1.8 0 0 1 0 2.6L8.1 19.1 4 20z"/>'], ['off','ปิดใช้งาน',nOf('off'),'<circle cx="12" cy="12" r="9"/><path d="M5.8 5.8l12.4 12.4"/>']];
@@ -36,75 +51,65 @@ window.ADM_EXT = (()=>{
       <div class="card hpanel">
         <div class="htools">
           <label class="dsearch">${ic('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input id="fmQ" type="search" spellcheck="false" autocomplete="off" placeholder="ค้นหารหัสหรือชื่อฟอร์ม" aria-label="ค้นหาฟอร์ม" value="${esc(fQ)}"></label>
-          <select id="fmPick" aria-label="เลือกเอกสาร"><option value="">ทุกเอกสาร</option>${fs.map(f=>`<option value="${esc(f.id)}" ${f.id===fPick?'selected':''}>${esc(f.code)} · ${esc(f.name)}</option>`).join('')}</select>
+          <select id="fmPick" aria-label="เลือกประเภท"><option value="">ทุกประเภท</option>${fGroups(fs).map(g=>`<option value="${esc(g.k)}" ${g.k===fPick?'selected':''}>${esc(g.t)} (${g.fs.length})</option>`).join('')}</select>
           <button type="button" class="btn primary" data-adfadd>${ic('<path d="M12 16V4M7 9l5-5 5 5M4 20h16"/>', 2)}อัปโหลดฟอร์ม</button>
         </div>
-        <div class="tbwrap"><table class="tb htb fmtb"><thead><tr><th>รหัสเอกสาร</th><th>ชื่อฟอร์ม</th><th>แผนก</th><th>Rev.</th><th>วันที่มีผล</th><th>สถานะ</th><th class="fmc">เปิด/ปิด</th><th class="fmc">ดูฟอร์ม</th></tr></thead><tbody id="fmRows"></tbody></table></div>
+        <div class="tbwrap"><table class="tb htb fmtb"><thead><tr><th>รหัส/ชื่อฟอร์ม</th><th>ประเภท</th><th>Rev.</th><th>วันที่มีผล</th><th>สถานะ</th><th class="fmc">เปิด/ปิด</th><th class="fmc">ดูฟอร์ม</th></tr></thead><tbody id="fmRows"></tbody></table></div>
       </div>
       <p class="admnote">ปิดใช้งาน WIP1 แล้วพนักงานจะบันทึกข้อมูลใหม่ไม่ได้จนกว่าจะเปิดอีกครั้ง · เอกสารเดิมยังดูได้ตามปกติ</p>`;
     fmRows();
   }
   function fmRows(){   /* วาดเฉพาะแถว: พิมพ์ค้นหาแล้วช่องค้นหาไม่หลุดโฟกัส */
-    if (!$('#fmRows')) return; const q = fQ.trim().toLowerCase().split(/\s+/).filter(Boolean), all = forms(), list = all.filter(f=>{ const h = [f.code, f.name, f.dept].join(' ').toLowerCase(); return (fCard==='all' || fState(f)===fCard) && (!fPick || f.id===fPick) && q.every(w=>h.includes(w)); }), on = !!(q.length || fPick);
-    $('#fmRows').innerHTML = `${list.map(f=>{
-        return `<tr><td><span class="hcode">${esc(f.code)}</span></td><td class="hwrap"><span class="hname">${esc(f.name)}</span></td><td>${esc(f.dept)}</td><td>${esc(f.rev)}</td><td>${fmtDate(f.eff)}</td>
+    if (!$('#fmRows')) return; const q = fQ.trim().toLowerCase().split(/\s+/).filter(Boolean), all = forms(), list = all.filter(f=>{ const h = [f.code, fName(f), fGrp(f)].join(' ').toLowerCase(); return (fCard==='all' || fState(f)===fCard) && (!fPick || fGk(f)===fPick) && q.every(w=>h.includes(w)); }), on = !!(q.length || fPick);
+    $('#fmRows').innerHTML = `${fGroups(list).map(g=>g.fs.map(f=>{
+        return `<tr><td class="hwrap">${esc(f.code)}<small>${esc(fName(f))}</small></td><td>${esc(g.t)}</td><td>${esc(f.rev)}</td><td>${fmtDate(f.eff)}</td>
         <td><span class="hst ${{ on:'done', off:'ret', draft:'todo' }[fState(f)]}">${{ on:'ใช้งาน', off:'ปิดใช้งาน', draft:'ร่าง' }[fState(f)]}</span></td>
         <td class="fmc"><button type="button" class="fsw" role="switch" aria-checked="${!!f.on}" aria-label="เปิดใช้งาน ${esc(f.code)}" data-adfon="${f.id}" title="${f.on ? 'กดเพื่อปิดใช้งาน' : 'กดเพื่อเปิดใช้งาน'}"><i></i></button></td>
-        <td class="fmc"><div class="dact">${fIc('view', 'ดู', f, 'data-adfview')}</div></td></tr>`; }).join('') || `<tr><td colspan="8" class="muted" style="padding:40px;text-align:center">${on ? 'ไม่พบเอกสารที่ค้นหา' : { on:'ยังไม่มีฟอร์มที่เปิดใช้งาน', draft:'ไม่มีฟอร์มที่เป็นร่าง', off:'ไม่มีฟอร์มที่ปิดใช้งาน' }[fCard] || 'ยังไม่มีฟอร์ม'}</td></tr>`}`;
+        <td class="fmc"><div class="dact">${fIc('view', 'ดู', f, 'data-adfview')}</div></td></tr>`; }).join('')).join('') || `<tr><td colspan="7" class="muted" style="padding:40px;text-align:center">${on ? 'ไม่พบเอกสารที่ค้นหา' : { on:'ยังไม่มีฟอร์มที่เปิดใช้งาน', draft:'ไม่มีฟอร์มที่เป็นร่าง', off:'ไม่มีฟอร์มที่ปิดใช้งาน' }[fCard] || 'ยังไม่มีฟอร์ม'}</td></tr>`}`;
   }
   document.addEventListener('input', e=>{ if (e.target.id==='fmQ'){ fQ = e.target.value; if (fCard!=='all' && fQ.trim()) fmCard(); fmRows(); } });
   document.addEventListener('change', e=>{ if (e.target.id==='fmPick'){ fPick = e.target.value; fmCard(); fmRows(); } });
   function fmCard(){ fCard = 'all'; fEl.querySelectorAll('[data-fcard]').forEach(b=>{ const on = b.dataset.fcard==='all'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); }   /* ค้นหา/เลือกเอกสาร = หาจากทุกฟอร์ม */
   /* ---------- แก้ไขฟอร์มหลัก: แสดงฟอร์มปัจจุบันเป็นเอกสาร · แก้ในเอกสารได้เลย · เพิ่มคอลัมน์/แถว ---------- */
-  let fDraft = null, fFull = true, fDel = null, fDrag = null, fMove = null, fSel = [];   /* fSel = ช่องที่เลือกไว้เปลี่ยนสี · fDel = โหมดลบ { kind:'col'|'row', set } · fMove = โหมดย้าย { kind, sel:[] } */
+  let fDraft = null, fFull = true, fDrag = null, fMove = null, fSel = [], fMode = '', fUndo = [], fTyp = null, fAt = null;   /* fSel = ช่องที่เลือก · fMove = โหมดย้าย { kind, sel:[] } · fMode = 'merge' | 'split' · fAt = กำลังลากคลุมช่อง */
   const afColName = i => String(i).startsWith('n') ? ((fDraft.cols[+String(i).slice(1)]||{}).name || 'คอลัมน์ใหม่') : ((FIELDS[i] && (FIELDS[i].short || FIELDS[i].label)) || ('คอลัมน์ '+(XL_COLS[i]||i)));
   const afRowName = h => { const t = fDraft && fDraft.hdr[h==='mm5' ? '5:0' : h==='mm6' ? '6:0' : 'h:'+h]; return t || (h==='mm5' ? 'Max' : h==='mm6' ? 'Min' : h); };
   function afDocHtml(){ const tpl = '1900-01-01', had = !!store.docs[tpl]; const h = xlTableBase(tpl); if (!had) delete store.docs[tpl]; return h; }
   function afRender(){
-    const box = $('#admPop .afed'); if (!box || !fDraft) return;
+    const box = $('#admPop .afw'); if (!box || !fDraft) return;
     const pg = box.querySelector('.afpg'), bd = box.querySelector('.afdoc'), sx = bd.scrollLeft, sy = bd.scrollTop; pg.innerHTML = afDocHtml();
-    applyFormLayout(pg.querySelector('table'), fDraft, !fDel && !fMove);
+    applyFormLayout(pg.querySelector('table'), fDraft, !fMove);
     pg.querySelectorAll('tr[data-h] > td:first-child, td.sd').forEach(td=>{ td.textContent = ''; });
-    pg.classList.toggle('fdelm', !!(fDel || fMove)); pg.classList.toggle('fmovem', !!fMove); if (fDel || fMove) afPickers(pg.querySelector('table'));
-    const chip = (t, attr) => `<span class="afchip">${esc(t)}<button type="button" ${attr} aria-label="ลบ ${esc(t)}">×</button></span>`;
-    const back = (t, attr) => `<span class="afchip gone">${esc(t)}<button type="button" ${attr} title="กู้คืน" aria-label="กู้คืน ${esc(t)}">↺</button></span>`;
-    box.querySelector('.afadded').innerHTML = [...fDraft.rows.map((r, i)=>chip('เพิ่มแถว: '+(r.label || 'แถวใหม่'), `data-afdelr="${i}"`)),
-      ...(fDraft.colOrder ? [back('ย้ายลำดับคอลัมน์แล้ว', 'data-afordx="colOrder"').replace('gone', 'mvd')] : []), ...(fDraft.rowOrder ? [back('ย้ายลำดับแถวแล้ว', 'data-afordx="rowOrder"').replace('gone', 'mvd')] : []),
-      ...(fDraft.hideCols.length + fDraft.hideRows.length > 1 ? [`<button type="button" class="afback" data-afundoall>↺ กู้คืนที่ลบทั้งหมด (${fDraft.hideCols.length + fDraft.hideRows.length})</button>`] : []),
-      ...fDraft.hideCols.map(i=>back('ลบคอลัมน์: '+afColName(i), `data-afundoc="${i}"`)), ...fDraft.hideRows.map(h=>back('ลบแถว: '+afRowName(h), `data-afundor="${h}"`))].join('') || (fDraft.cols.length ? '' : '<span class="mu">ยังไม่ได้เพิ่ม ลบ หรือย้ายคอลัมน์/แถว</span>');
-    afXcfg(box);
-    afBar();
-    const nEd = Object.keys(fDraft.hdr).length; const nCl = Object.keys(fDraft.clr).length + fDraft.cols.filter(c=>c.clr).length + fDraft.rows.reduce((a, r)=>a + !!r.clr + !!r.tclr, 0);
-    $('#admPop .afcnt').textContent = [nEd ? `แก้ข้อความแล้ว ${nEd} ช่อง` : '', nCl ? `เปลี่ยนสีแล้ว ${nCl} ช่อง` : ''].filter(Boolean).join(' · '); afSelShow();
-    afFit(); bd.scrollLeft = sx; bd.scrollTop = sy;
+    pg.classList.toggle('fdelm', !!fMove); pg.classList.toggle('fmovem', !!fMove); afMark(pg.querySelector('table')); if (fMove) afPickers(pg.querySelector('table'));
+    const nh = fDraft.hideCols.length + fDraft.hideRows.length, bk = $('#admPop [data-afundoall]'); bk.hidden = !nh; bk.textContent = `↺ กู้คืนที่ลบ (${nh})`;
+    afMetaSync(); afBar(); afSelShow(); afFit(); bd.scrollLeft = sx; bd.scrollTop = sy;
   }
-  /* ---------- โหมดลบ: ติ๊กเลือกได้หลายคอลัมน์/แถว · ลากเมาส์เลือกต่อเนื่อง · เลือกทั้งหมด ---------- */
-  const afKeys = () => [...document.querySelectorAll('#admPop .afpg [data-pk]')].map(e=>e.dataset.pk);
-  function afPickers(t){
-    const th = t.tHead, tb = t.tBodies[0], kind = (fDel || fMove).kind, box = k => fMove ? `<span class="fgr" data-pk="${k}" title="ลากเพื่อย้าย">⠿</span>` : `<input type="checkbox" class="fpk" data-pk="${k}" aria-label="เลือก${fDel.kind==='col' ? 'คอลัมน์ '+esc(afColName(k)) : 'แถว '+esc(k.startsWith('r') ? (fDraft.rows[+k.slice(1)]||{}).label||'' : afRowName(k))}">`;
-    if (kind==='row'){
-      [...th.querySelectorAll('tr[data-mm]'), ...tb.rows].forEach(r=>{ const k = r.dataset.mm || r.dataset.h || (r.dataset.fri!=null ? 'r'+r.dataset.fri : ''); if (!k) return; r.dataset.rk = k; r.cells[0].insertAdjacentHTML('afterbegin', box(k)); });
-      return;
-    }
-    const hid = new Set(fDraft.hideCols.map(Number)), cis = flColOrder(fDraft).filter(k=>!hid.has(+k));
-    /* หัวตาราง: กดหัวกลุ่ม (เช่น T103) = เลือกทุกคอลัมน์ในกลุ่ม */
+  function afMark(t){   /* ติดป้ายทุกช่อง: data-aid = รหัสช่อง · data-cis = คอลัมน์ที่หัวตารางครอบ · tr[data-rk] = แถว */
+    const th = t.tHead, tb = t.tBodies[0], hid = new Set(fDraft.hideCols.map(Number)), cis = flColOrder(fDraft).filter(k=>!hid.has(+k));
+    [...th.querySelectorAll('tr[data-mm]'), ...tb.rows].forEach(r=>{ const k = flRowKey(r); if (k && k!=='rundefined') r.dataset.rk = k; });
     const occ = []; [...th.rows].forEach((r, ri)=>{ occ[ri] = occ[ri] || []; let c = 0; [...r.cells].forEach(x=>{ while (occ[ri][c]) c++; for (let y = 0; y < x.rowSpan; y++){ occ[ri+y] = occ[ri+y] || []; for (let q = 0; q < x.colSpan; q++) occ[ri+y][c+q] = 1; } if (ri > 1) x.dataset.cis = cis.slice(c, c + x.colSpan).join(','); c += x.colSpan; }); });
-    const tr = document.createElement('tr'); tr.className = 'fpr';
-    tr.innerHTML = cis.map(k=>`<td data-ci="${k}" ${+k<=1 ? 'title="คอลัมน์วันที่/เวลา ลบไม่ได้"' : ''}>${+k<=1 ? '' : box(k)}</td>`).join('');
+    t.querySelectorAll('th,td').forEach(c=>{ const id = c.classList.contains('fe') ? afCellId(c) : c.dataset.ci!=null ? 'td|'+c.parentElement.dataset.rk+'|'+c.dataset.ci : ''; if (id) c.dataset.aid = id; });
+  }
+  const afKeys = () => [...document.querySelectorAll('#admPop .afpg [data-pk]')].map(e=>e.dataset.pk);
+  function afPickers(t){   /* โหมดย้าย: ที่จับลากหน้าแถว / แถวที่จับเหนือคอลัมน์ */
+    const tb = t.tBodies[0], box = k => `<span class="fgr" data-pk="${k}" title="ลากเพื่อย้าย">⠿</span>`;
+    if (fMove.kind==='row') return t.querySelectorAll('tr[data-rk]').forEach(r=>r.cells[0].insertAdjacentHTML('afterbegin', box(r.dataset.rk)));
+    const hid = new Set(fDraft.hideCols.map(Number)), tr = document.createElement('tr'); tr.className = 'fpr';
+    tr.innerHTML = flColOrder(fDraft).filter(k=>!hid.has(+k)).map(k=>`<td data-ci="${k}" ${+k<=1 ? 'title="คอลัมน์วันที่/เวลา ย้ายไม่ได้"' : ''}>${+k<=1 ? '' : box(k)}</td>`).join('');
     tb.insertBefore(tr, tb.firstChild);
   }
-  const afPickOf = el => {   /* ช่องที่ชี้ → คอลัมน์/แถวที่จะเลือก */
-    const c = el && el.closest && el.closest('#admPop .fdelm td, #admPop .fdelm th'); const M = fDel || fMove; if (!c || !M) return [];
-    if (M.kind==='row'){ const r = c.parentElement.dataset.rk; return r ? [r] : []; }
+  const afPickOf = el => {   /* ช่องที่ชี้ → คอลัมน์/แถวที่จะย้าย */
+    const c = el && el.closest && el.closest('#admPop .fmovem td, #admPop .fmovem th'); if (!c || !fMove) return [];
+    if (fMove.kind==='row'){ const r = c.parentElement.dataset.rk; return r ? [r] : []; }
     if (c.dataset.cis!=null) return c.dataset.cis.split(',').filter(k=>k && !(+k<=1));
-    const k = c.dataset.ci, all = c.colSpan > 1 ? [] : [k]; return all.filter(x=>x!=null && !(+x<=1));
+    const k = c.dataset.ci; return c.colSpan > 1 || k==null || +k<=1 ? [] : [k];
   };
   /* ---------- โหมดย้าย: ลากแถว/คอลัมน์ไปวางตรงไหนก็ได้ · หรือคลิกเลือกแล้วกดลูกศร ---------- */
   const afFullOrder = kind => kind==='col' ? flColOrder(fDraft) : flOrder(fDraft.rowOrder, flAllRows(fDraft));
   function afMoveTo(ks, ref, after){
     const kind = fMove.kind, key = kind==='col' ? 'colOrder' : 'rowOrder', full = afFullOrder(kind); if (ks.includes(ref)) return;
     const mv = full.filter(k=>ks.includes(k)), rest = full.filter(k=>!ks.includes(k)); let i = rest.indexOf(ref) + (after ? 1 : 0); if (kind==='col') i = Math.max(2, i);
-    rest.splice(i, 0, ...mv); fDraft[key] = rest.join()===(kind==='col' ? flAllCols(fDraft) : flAllRows(fDraft)).join() ? null : rest; afRender();
+    afPush(); rest.splice(i, 0, ...mv); fDraft[key] = rest.join()===(kind==='col' ? flAllCols(fDraft) : flAllRows(fDraft)).join() ? null : rest; afRender();
   }
   function afStep(d, end){   /* ลูกศร: เลื่อนทีละ 1 หรือไปสุดทาง */
     const ks = fMove.sel, vis = afKeys(), ix = ks.map(k=>vis.indexOf(k)).filter(i=>i >= 0); if (!ix.length) return;
@@ -139,125 +144,144 @@ window.ADM_EXT = (()=>{
       const dx = d.cx < r.left+m ? -st : d.cx > r.right-m ? st : 0, dy = d.cy < r.top+m ? -st : d.cy > r.bottom-m ? st : 0; if (!dx && !dy) return; bd.scrollLeft += dx; bd.scrollTop += dy; d.at = afDropAt(d.cx, d.cy); afDropShow(d.at); }, 40); });
   document.addEventListener('mousemove', e=>{ const d = fDrag; if (!d || !d.mv || !fMove) return; if (!(e.buttons & 1)) return afDragEnd(false); d.cx = e.clientX; d.cy = e.clientY;
     if (!d.on && Math.hypot(d.cx - d.x, d.cy - d.y) < 5) return; d.on = 1; $('#admPop .afpg')?.classList.add('fdragging'); d.at = afDropAt(d.cx, d.cy); if (d.at && fMove.sel.includes(d.at.k)) d.at = null; afDropShow(d.at); });
-  document.addEventListener('keydown', e=>{ if (!fMove || !fMove.sel.length || !$('#admPop .afed') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; const k = fMove.kind==='col' ? { ArrowLeft:-1, ArrowRight:1 } : { ArrowUp:-1, ArrowDown:1 }; if (k[e.key]){ e.preventDefault(); afStep(k[e.key]); } });
+  document.addEventListener('keydown', e=>{ if (!fMove || !fMove.sel.length || !$('#admPop .afw') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return; const k = fMove.kind==='col' ? { ArrowLeft:-1, ArrowRight:1 } : { ArrowUp:-1, ArrowDown:1 }; if (k[e.key]){ e.preventDefault(); afStep(k[e.key]); } });
   const afDropAdded = (kind, i) => {   /* เอาคอลัมน์/แถวที่เพิ่มเองออก + ปรับเลขในลำดับที่ย้ายไว้ */
     const col = kind==='col', pf = col ? 'n' : 'r', key = col ? 'colOrder' : 'rowOrder'; (col ? fDraft.cols : fDraft.rows).splice(i, 1);
     if (fDraft[key]) fDraft[key] = fDraft[key].map(String).filter(k=>k!==pf+i).map(k=>k[0]===pf && +k.slice(1) > i ? pf+(+k.slice(1)-1) : k);
   };
-  function afBar(){   /* แถบเครื่องมือ + ไฮไลต์ที่เลือก */
-    const b = $('#admPop .afed'); if (!b) return; const nm = fDel && (fDel.kind==='col' ? 'คอลัมน์' : 'แถว'), n = fDel ? fDel.set.size : 0;
-    b.querySelector('.aftool').classList.toggle('hide', !!(fDel || fMove)); afMvBar(b); const d = b.querySelector('.afxbar'); d.classList.toggle('hide', !fDel);
-    const sv = $('#admPop [data-adfsave]'); if (sv){ sv.disabled = !!fDel; sv.title = fDel ? 'ออกจากโหมดลบก่อน' : ''; }
-    if (!fDel) return;
-    const ks = afKeys(), all = ks.length && ks.every(k=>fDel.set.has(k));
-    d.querySelector('.afdt').innerHTML = `<b>เลือก${nm}ที่จะลบ</b><span>${fDel.kind==='col' ? 'ติ๊กหรือคลิกที่คอลัมน์ · คลิกหัวกลุ่มเพื่อเลือกทั้งกลุ่ม · ลากเพื่อเลือกหลายคอลัมน์' : 'ติ๊กหรือคลิกที่แถว · ลากเพื่อเลือกหลายแถว'}</span>`;
-    const a = d.querySelector('[data-afpall]'); a.textContent = all ? 'ไม่เลือกเลย' : `เลือกทั้งหมด (${ks.length})`;
-    const g = d.querySelector('[data-afpdel]'); g.textContent = `🗑 ลบ ${n} ${nm}`; g.disabled = !n;
-    const pg = b.querySelector('.afpg');
-    pg.querySelectorAll('.fpk').forEach(i=>{ i.checked = fDel.set.has(i.dataset.pk); });
-    if (fDel.kind==='row') pg.querySelectorAll('tr[data-rk]').forEach(r=>r.classList.toggle('fdx', fDel.set.has(r.dataset.rk)));
-    else { pg.querySelectorAll('tbody td').forEach(c=>c.classList.toggle('fdx', fDel.set.has(c.dataset.ci)));
-      pg.querySelectorAll('[data-cis]').forEach(c=>{ const k = c.dataset.cis.split(',').filter(Boolean); c.classList.toggle('fdx', k.length>0 && k.every(x=>fDel.set.has(x))); }); }
+  function afBar(){   /* แถบเครื่องมือ / แถบย้าย / แถบรวม-แยกช่อง */
+    const b = $('#admPop .afw'); if (!b) return; b.querySelector('.aftool').classList.toggle('hide', !!(fMove || fMode)); afMvBar(b); b.querySelectorAll('[data-afop="undo"]').forEach(u=>{ u.disabled = !fUndo.length; });
+    const d = b.querySelector('.afxbar'), pg = b.querySelector('.afpg'); d.classList.toggle('hide', !fMode); ['merge','split'].forEach(m=>pg.classList.toggle('am-'+m, fMode===m));
+    if (fMode) d.querySelector('.afdt').innerHTML = fMode==='merge' ? `<b>รวมช่อง</b><span>${fAt && fAt.wait ? 'คลิกช่องสุดท้ายที่ต้องการรวม' : 'ลากเมาส์คลุมช่องหัวตารางที่ต้องการรวม แล้วปล่อย · หรือคลิกช่องแรก แล้วคลิกช่องสุดท้าย'}</span>` : '<b>แยกช่อง</b><span>คลิกช่องสีฟ้า (ช่องที่รวมอยู่) เพื่อแยกเป็นช่องย่อย</span>';
+    pg.querySelectorAll('.gjoin').forEach(x=>x.classList.remove('gjoin')); if (fMode==='split') pg.querySelectorAll('th[data-aid]').forEach(x=>x.classList.toggle('gjoin', afJoined(x)));
   }
-  function afPick(ks, on){ ks.forEach(k=>on ? fDel.set.add(k) : fDel.set.delete(k)); afBar(); }
-  function afDelete(){
-    const ks = [...fDel.set], n = ks.length, col = fDel.kind==='col'; if (!n) return;
-    const own = ks.filter(k=>k.startsWith(col ? 'n' : 'r')).map(k=>+k.slice(1)).sort((a, b)=>b - a), std = ks.filter(k=>!k.startsWith(col ? 'n' : 'r'));
-    own.forEach(i=>afDropAdded(fDel.kind, i));
-    if (col) fDraft.hideCols = [...new Set([...fDraft.hideCols.map(Number), ...std.map(Number)])].sort((a, b)=>a - b);
-    else { const od = ['mm5','mm6',...HOURS]; fDraft.hideRows = [...new Set([...fDraft.hideRows, ...std])].sort((a, b)=>od.indexOf(a) - od.indexOf(b)); }
-    fDel = null; afRender(); toast(`ลบ ${n} ${col ? 'คอลัมน์' : 'แถว'}แล้ว (กด "บันทึก" เพื่อใช้งานจริง)`);
-  }
-  document.addEventListener('mousedown', e=>{ if (!fDel || e.button) return; const ks = afPickOf(e.target); if (!ks.length) return; e.preventDefault(); fDrag = { on: !ks.every(k=>fDel.set.has(k)), from:ks, base:new Set(fDel.set) }; afPick(ks, fDrag.on); });
-  document.addEventListener('mouseover', e=>{ if (!fDrag || fDrag.mv || !fDel) return; if (!(e.buttons & 1)){ fDrag = null; return; } const ks = afPickOf(e.target); if (!ks.length) return;
-    const od = afKeys(), ix = [...fDrag.from, ...ks].map(k=>od.indexOf(k)).filter(i=>i >= 0); fDel.set = new Set(fDrag.base); afPick(od.slice(Math.min(...ix), Math.max(...ix)+1), fDrag.on); });   /* เลือกทั้งช่วง แม้ลากเร็วจนเมาส์ข้ามบางแถว */
   document.addEventListener('mouseup', ()=>{ if (fDrag && fDrag.mv) afDragEnd(true); fDrag = null; });
-  document.addEventListener('change', e=>{ if (fDel && e.target.matches && e.target.matches('#admPop .fpk')) afPick([e.target.dataset.pk], e.target.checked); });   /* คีย์บอร์ด: Tab + Space */
-  function afFit(){ const box = $('#admPop .afed'); if (!box) return; const pg = box.querySelector('.afpg'), bd = box.querySelector('.afdoc'); pg.style.zoom = 1; if (fFull) return; const cs = getComputedStyle(bd), w = bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; pg.style.zoom = Math.min(1, w / pg.scrollWidth); }
-  /* ---------- สีตัวหนังสือ: คลิกช่อง (Ctrl+คลิก = หลายช่อง) แล้วเลือกสี ---------- */
+  function afFit(){ const box = $('#admPop .afw'); if (!box) return; const pg = box.querySelector('.afpg'), bd = box.querySelector('.afdoc'); pg.style.zoom = 1; if (fFull) return; const cs = getComputedStyle(bd), w = bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; pg.style.zoom = Math.min(1, w / pg.scrollWidth); }
+  /* ---------- เลือกช่อง · แก้ช่องที่เลือก (หน้าตาและวิธีใช้เดียวกับฟอร์มที่อัปโหลด 26/12) ---------- */
   const AF_CLR = [['#000000','ดำ'], ['#E00000','แดง'], ['#1F4FBF','น้ำเงิน'], ['#1E7B34','เขียว'], ['#C75B00','ส้ม']];
-  const afCellId = el => ['fk','fc','fr','fd'].filter(a=>el.dataset[a]!=null).map(a=>a+'|'+el.dataset[a])[0];
-  const afCells = id => { const i = id.indexOf('|'); return [...document.querySelectorAll(`#admPop .fe[data-${id.slice(0, i)}="${id.slice(i+1)}"]`)]; };
-  const afClrOf = id => { const i = id.indexOf('|'), a = id.slice(0, i), k = id.slice(i+1); return a==='fk' ? fDraft.clr[k] : a==='fc' ? (fDraft.cols[+k]||{}).clr : (fDraft.rows[+k]||{})[a==='fr' ? 'clr' : 'tclr']; };
+  const afCellId = el => ['fk','fc','fg','fr','fd'].filter(a=>el.dataset[a]!=null).map(a=>a+'|'+el.dataset[a])[0];
+  const afCells = id => [...document.querySelectorAll('#admPop .afpg [data-aid]')].filter(c=>c.dataset.aid===id);
+  const afSelCells = () => { const S = new Set(fSel); return [...document.querySelectorAll('#admPop .afpg [data-aid]')].filter(c=>S.has(c.dataset.aid)); };
+  const afColsOf = () => { const S = new Set(afSelCells().flatMap(c=>c.dataset.cis ? c.dataset.cis.split(',') : c.dataset.ci!=null ? [c.dataset.ci] : [])); return flColOrder(fDraft).filter(k=>S.has(k)); };
+  const afRowsOf = () => { const S = new Set(afSelCells().map(c=>c.parentElement.dataset.rk).filter(Boolean)); return flOrder(fDraft.rowOrder, flAllRows(fDraft)).filter(k=>S.has(k)); };
+  const afLock = c => (c.dataset.cis || '').split(',').some(k=>k==='0' || k==='1'), afJoined = c => c.tagName==='TH' && c.dataset.fg==null && (c.colSpan > 1 || c.rowSpan > 1) && !afLock(c);
+  const afPush = s => { fUndo.push(s || JSON.stringify(fDraft)); if (fUndo.length > 50) fUndo.shift(); fTyp = null; document.querySelectorAll('#admPop [data-afop="undo"]').forEach(u=>{ u.disabled = false; }); };
+  const afProp = (id, p) => { const i = id.indexOf('|'), a = id.slice(0, i), k = id.slice(i+1); return a==='fk' ? [fDraft[p], k] : a==='fc' ? [fDraft.cols[+k], p] : a==='fg' ? [fDraft.cols[+k], 'g'+p] : a==='fr' ? [fDraft.rows[+k], p] : a==='fd' ? [fDraft.rows[+k], 't'+p] : null; };   /* ที่เก็บสี/ตัวหนาของช่อง · ช่องข้อมูลพนักงานไม่มี */
+  function afRange(ids){   /* ขยายเป็นสี่เหลี่ยมที่คลุมทุกช่อง */
+    const all = [...document.querySelectorAll('#admPop .afpg [data-aid]')].map(c=>({ id:c.dataset.aid, r:c.getBoundingClientRect() })), S = new Set(ids); let n = -1;
+    while (S.size!==n){ n = S.size; let l = 1e9, t = 1e9, r = -1e9, b = -1e9; all.forEach(x=>{ if (S.has(x.id)){ l = Math.min(l, x.r.left); t = Math.min(t, x.r.top); r = Math.max(r, x.r.right); b = Math.max(b, x.r.bottom); } }); all.forEach(x=>{ if (x.r.left < r-2 && x.r.right > l+2 && x.r.top < b-2 && x.r.bottom > t+2) S.add(x.id); }); }
+    return [...S];
+  }
   function afSelShow(){
-    const b = $('#admPop .afed'); if (!b || !fDraft) return; b.querySelectorAll('.fcsel').forEach(e=>e.classList.remove('fcsel')); fSel.forEach(id=>afCells(id).forEach(e=>e.classList.add('fcsel')));
-    const cs = [...new Set(fSel.map(id=>(afClrOf(id) || '').toLowerCase()))], cur = cs.length===1 ? cs[0] : ''; b.querySelector('.afclr').classList.toggle('off', !fSel.length);
-    let hit = false; b.querySelectorAll('.afsw[data-afclr]').forEach(x=>{ const on = !!cur && x.dataset.afclr.toLowerCase()===cur; hit = hit || on; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on); });
-    b.querySelector('.afcus').classList.toggle('on', !!cur && !hit); if (cur && !hit) $('#afClrIn').value = cur;
+    const b = $('#admPop .afw'); if (!b || !fDraft) return; b.querySelectorAll('.fcsel').forEach(e=>e.classList.remove('fcsel')); afSelCells().forEach(e=>e.classList.add('fcsel'));
+    $('#admPop .gcnt').textContent = fSel.length > 1 ? `เลือกอยู่ ${fSel.length} ช่อง` : ''; afXcfg(b);
   }
   function afSetClr(c){
-    if (!fSel.length) return toast('คลิกช่องที่ต้องการเปลี่ยนสีก่อน');
-    fSel.forEach(id=>{ const i = id.indexOf('|'), a = id.slice(0, i), k = id.slice(i+1), o = a==='fk' ? fDraft.clr : a==='fc' ? fDraft.cols[+k] : fDraft.rows[+k], p = a==='fk' ? k : a==='fd' ? 'tclr' : 'clr'; if (!o) return; if (c) o[p] = c; else delete o[p]; });
-    afRender();
+    const ps = fSel.map(id=>afProp(id, 'clr')).filter(p=>p && p[0]); if (!ps.length) return toast(fSel.length ? 'ช่องนี้เป็นข้อมูลที่พนักงานกรอก เปลี่ยนสีไม่ได้' : 'คลิกช่องที่ต้องการเปลี่ยนสีก่อน');
+    afPush(); ps.forEach(([o, k])=>{ o[k] = c; }); afRender();
   }
-  document.addEventListener('focusin', e=>{ const el = e.target.closest && e.target.closest('#admPop .fe'); if (!el || !fDraft) return; const id = afCellId(el); if (fSel.length===1 && fSel[0]===id) return; fSel = [id]; afSelShow(); });
+  function afOp(op){
+    if (op==='undo'){ fAt = null; if (fUndo.length){ fDraft = JSON.parse(fUndo.pop()); fSel = []; fTyp = null; if (fMove){ const ok = afFullOrder(fMove.kind); fMove.sel = fMove.sel.filter(k=>ok.includes(k)); } afRender(); } return; }   /* อยู่ในโหมดย้าย/รวม/แยก = ย้อนทีละขั้นโดยไม่ออกจากโหมด */
+    if (op==='mcol' || op==='mrow'){ const pre = op==='mcol' ? afColsOf().filter(k=>!(+k<=1)) : afRowsOf(); if (document.activeElement && document.activeElement.closest('#admPop .fe')) document.activeElement.blur(); fSel = []; fMode = ''; fMove = { kind:op==='mcol' ? 'col' : 'row', sel:pre }; return afRender(); }
+    if (op==='merge' && fSel.length < 2){ fMode = 'merge'; fSel = []; fAt = null; afBar(); return afSelShow(); }
+    if (op==='split' && !afSelCells().some(afJoined)){ fMode = 'split'; fSel = []; afBar(); return afSelShow(); }
+    fMode = ''; fAt = null; const cols = afColsOf(), rows = afRowsOf(), snap = JSON.stringify(fDraft), pick = 'คลิกเลือกช่องในตารางก่อน'; let foc = '';
+    const put = (key, all, k, ref) => { const o = flOrder(fDraft[key], all).filter(x=>x!==k); o.splice(o.indexOf(ref)+1, 0, k); fDraft[key] = o.join()===all.join() ? null : o; };   /* แทรกต่อจากช่องที่เลือก */
+    if (op==='row'){ if (fDraft.rows.length >= 60) return toast('เพิ่มแถวได้ไม่เกิน 60 แถว'); fDraft.rows.push({ label:'แถวใหม่ '+(fDraft.rows.length+1) }); const k = 'r'+(fDraft.rows.length-1); let ref = rows[rows.length-1]; if (ref==='mm5' && !fDraft.hideRows.includes('mm6')) ref = 'mm6'; if (ref) put('rowOrder', flAllRows(fDraft), k, ref); foc = `[data-fr="${fDraft.rows.length-1}"]`; }
+    else if (op==='col' || op==='head'){ if (fDraft.cols.length >= 20) return toast('เพิ่มคอลัมน์ได้ไม่เกิน 20 คอลัมน์'); const E = flGrps(fDraft), hd = op==='head', nw = { k:'c'+Date.now().toString(36), name:'คอลัมน์ใหม่ '+(fDraft.cols.length+1) }; let ref = cols[cols.length-1], n = 1; if (ref==='0') ref = '1'; if (hd && ref) ref = afGrpEnd(ref);
+      if (hd){ while (Object.values(E).includes('หัวข้อใหม่ '+n)) n++; nw.grp = 'หัวข้อใหม่ '+n; } else if (E[ref]) nw.grp = E[ref];   /* เพิ่มคอลัมน์ต่อจากช่องใต้หัวข้อ = อยู่ใต้หัวข้อเดียวกัน */
+      fDraft.cols.push(nw); const k = 'n'+(fDraft.cols.length-1); if (ref) put('colOrder', flAllCols(fDraft), k, ref); foc = `[data-${hd ? 'fg' : 'fc'}="${fDraft.cols.length-1}"]`; }
+    else if (op==='drow'){ if (!rows.length) return toast(fSel.length ? 'ลบแถวหัวตารางไม่ได้ เลือกช่องในแถวเวลาหรือ Max/Min' : pick); const left = flAllRows(fDraft).filter(k=>HOURS.includes(k) && !fDraft.hideRows.includes(k) && !rows.includes(k)); if (!left.length) return toast('ลบทั้งหมดไม่ได้ ต้องเหลืออย่างน้อย 1 แถวเวลา');
+      rows.filter(k=>/^r\d+$/.test(k)).map(k=>+k.slice(1)).sort((a, b)=>b-a).forEach(i=>afDropAdded('row', i)); fDraft.hideRows = [...new Set([...fDraft.hideRows, ...rows.filter(k=>!/^r\d+$/.test(k))])]; fSel = []; }
+    else if (op==='dcol'){ if (!cols.length) return toast(pick); const ks = cols.filter(k=>!(+k<=1)); if (!ks.length) return toast('คอลัมน์วันที่และเวลา ลบไม่ได้'); if (flAllCols(fDraft).filter(k=>!(+k<=1) && !ks.includes(k) && !fDraft.hideCols.map(String).includes(k)).length < 1) return toast('ลบทั้งหมดไม่ได้ ต้องเหลืออย่างน้อย 1 คอลัมน์');
+      Object.entries(flGrps(fDraft)).forEach(([k, g])=>{ if (g) fDraft.cols[+k.slice(1)].grp = g; });   /* ลบคอลัมน์แรกใต้หัวข้อ หัวข้อต้องไม่หาย */
+      ks.filter(k=>k[0]==='n').map(k=>+k.slice(1)).sort((a, b)=>b-a).forEach(i=>afDropAdded('col', i)); fDraft.hideCols = [...new Set([...fDraft.hideCols.map(Number), ...ks.filter(k=>k[0]!=='n').map(Number)])].sort((a, b)=>a-b); fSel = []; }
+    else if (op==='thin' || op==='wide'){ if (!cols.length) return toast(pick); cols.forEach(k=>{ const w = Math.max(34, Math.min(600, Math.round(flColW(fDraft, k)*(op==='wide' ? 1.2 : 1/1.2)))); if (k[0]==='n') fDraft.cols[+k.slice(1)].w = w; else fDraft.cw[k] = w; }); }
+    else if (op==='bold'){ const cs = afSelCells().filter(c=>c.classList.contains('fe')); if (!cs.length) return toast(fSel.length ? 'ช่องนี้เป็นข้อมูลที่พนักงานกรอก ทำตัวหนาไม่ได้' : pick); const on = !cs.every(c=>+getComputedStyle(c.querySelector('.xr,.xg') || c).fontWeight >= 600); cs.forEach(c=>{ const p = afProp(c.dataset.aid, 'bd'); p[0][p[1]] = on ? 1 : 0; }); }
+    else if (op==='merge'){
+      fSel = afRange(fSel); const cs = afSelCells(); if (!cs.every(c=>c.tagName==='TH')) return toast('รวมได้เฉพาะช่องหัวตาราง ช่องด้านล่างเป็นข้อมูลที่พนักงานกรอก'); if (cs.some(afLock)) return toast('คอลัมน์วันที่และเวลา รวมกับคอลัมน์อื่นไม่ได้'); if (cs.length < 2) return;
+      const id = 'm:'+Date.now().toString(36), ts = cs.map(c=>c.innerText.trim()).filter(Boolean), own = ts.filter(x=>!/^คอลัมน์ใหม่ \d+$/.test(x)); fDraft.mg.push({ id, ids:cs.map(c=>c.dataset.mid) }); fDraft.hdr[id] = own.length ? own.join('\n') : ts[0] || ''; fSel = ['fk|'+id]; }
+    else if (op==='split') afSelCells().filter(afJoined).forEach(c=>{ const id = c.dataset.mid, k = id.slice(3); if (id.startsWith('fk|m:')){ fDraft.mg = fDraft.mg.filter(o=>o.id!==k); ['hdr','clr','bd'].forEach(p=>delete fDraft[p][k]); } else fDraft.mg.push({ s:id }); });
+    afPush(snap); afRender();
+    if (op==='merge' && !afSelCells().length){ fDraft = JSON.parse(fUndo.pop()); fSel = []; afRender(); return toast('รวมช่องชุดนี้ไม่ได้'); }
+    if (foc) setTimeout(()=>{ const el = $('#admPop '+foc); if (!el) return; el.scrollIntoView({ block:'nearest', inline:'center' }); el.focus(); const r = document.createRange(); r.selectNodeContents(el); const g = getSelection(); g.removeAllRanges(); g.addRange(r); }, 30);
+  }
+  document.addEventListener('focusin', e=>{ const el = e.target.closest && e.target.closest('#admPop .fe'); if (!el || !fDraft) return; fTyp = null; const id = afCellId(el); if (fSel.includes(id)) return; fSel = [id]; afSelShow(); });
   document.addEventListener('mousedown', e=>{ if (!fDraft || !e.target.closest) return;
-    if (e.target.closest('#admPop [data-afclr]')) return e.preventDefault();   /* ไม่ให้ช่องที่กำลังแก้หลุดโฟกัส */
-    const el = e.target.closest('#admPop .fe'); if (!el || e.button) return; const id = afCellId(el);
-    if (e.ctrlKey || e.metaKey){ e.preventDefault(); fSel = fSel.includes(id) ? fSel.filter(x=>x!==id) : [...fSel, id]; afSelShow(); }
-    else if (fSel.length!==1 || fSel[0]!==id){ fSel = [id]; afSelShow(); } });
+    if (e.target.closest('#admPop [data-afclr],#admPop [data-afop]')) return e.preventDefault();   /* ไม่ให้ช่องที่กำลังแก้หลุดโฟกัส */
+    const el = !fMove && !e.button && e.target.closest('#admPop .afpg [data-aid]'); if (!el) return; const id = el.dataset.aid;
+    if (fMode==='split'){ e.preventDefault(); if (!afJoined(el)) return toast('ช่องนี้แยกไม่ได้ คลิกช่องสีฟ้า'); fSel = [id]; return afOp('split'); }
+    if (fMode==='merge'){ e.preventDefault(); if (el.tagName!=='TH') return toast('รวมได้เฉพาะช่องหัวตาราง'); if (fAt && fAt.wait){ fSel = afRange([fAt.from, id]); fAt = null; if (fSel.length > 1) return afOp('merge'); } fAt = { from:id, on:1 }; fSel = [id]; return afSelShow(); }
+    if (e.ctrlKey || e.metaKey){ e.preventDefault(); fSel = fSel.includes(id) ? fSel.filter(x=>x!==id) : [...fSel, id]; return afSelShow(); }
+    if (e.shiftKey && fSel[0]){ e.preventDefault(); fSel = [fSel[0], ...afRange([fSel[0], id]).filter(x=>x!==fSel[0])]; return afSelShow(); }
+    fSel = [id]; fAt = { from:id, on:1 }; afSelShow(); });
+  function afDragTo(x, y){   /* ลากคลุมหลายช่อง · เมาส์เลยขอบก็ใช้ช่องที่ใกล้ที่สุด */
+    const bd = $('#admPop .afw .afdoc'), tb = bd && bd.querySelector('table'); if (!tb || !fAt) return; const t = tb.getBoundingClientRect(), d = bd.getBoundingClientRect(), mid = (v, a, b) => Math.max(a, Math.min(b, v));
+    const el = document.elementFromPoint(mid(x, Math.max(t.left, d.left)+3, Math.min(t.right, d.left+bd.clientWidth)-3), mid(y, Math.max(t.top, d.top)+3, Math.min(t.bottom, d.top+bd.clientHeight)-3)), c = el && el.closest('#admPop .afpg [data-aid]'), id = c && c.dataset.aid;
+    if (!id || (id===fAt.from && !fAt.moved)) return; if (!fAt.moved){ fAt.moved = 1; const a = fAt; a.tm = setInterval(()=>{ if (fAt!==a) return clearInterval(a.tm); const r = bd.getBoundingClientRect(), v = (p, lo, hi) => p < lo+30 ? -22 : p > hi-30 ? 22 : 0, l = bd.scrollLeft, o = bd.scrollTop; bd.scrollLeft += v(a.x, r.left, r.left+bd.clientWidth); bd.scrollTop += v(a.y, r.top, r.top+bd.clientHeight); if (bd.scrollLeft!==l || bd.scrollTop!==o) afDragTo(a.x, a.y); }, 40); }
+    const f = document.activeElement; if (f && f.closest('#admPop .fe')) f.blur(); getSelection().removeAllRanges(); if (id===fAt.last) return; fAt.last = id; fSel = id===fAt.from ? [id] : [fAt.from, ...afRange([fAt.from, id]).filter(q=>q!==fAt.from)]; afSelShow(); }
+  const afDragStop = () => { if (fAt && fAt.tm) clearInterval(fAt.tm); const a = fAt; fAt = null; return a; };
+  document.addEventListener('mousemove', e=>{ if (!fDraft || !fAt || !fAt.on) return; if (!(e.buttons & 1)) return void afDragStop(); fAt.x = e.clientX; fAt.y = e.clientY; if (fAt.moved) e.preventDefault(); afDragTo(e.clientX, e.clientY); });
+  document.addEventListener('mouseup', ()=>{ if (!fDraft || !fAt || !fAt.on) return; const a = afDragStop(); if (a.moved) getSelection().removeAllRanges(); if (fMode!=='merge') return; if (fSel.length > 1) return afOp('merge'); fAt = { from:a.from, wait:1 }; afBar(); });
+  document.addEventListener('dragstart', e=>{ const n = e.target.closest ? e.target : e.target.parentElement; if (fDraft && n && n.closest('#admPop .afpg')) e.preventDefault(); });
+  document.addEventListener('keydown', e=>{ if (!fDraft || !$('#admPop .afw')) return; if (e.key==='Escape' && fMode){ fMode = ''; fAt = null; fSel = []; afBar(); return afSelShow(); }
+    if ((e.key==='Delete' || e.key==='Backspace') && fSel.length > 1 && !e.target.closest('input,textarea,select,.fe')){ const ks = fSel.filter(id=>!id.startsWith('td|') && !FL_LIM[id.slice(3)] && id!=='fk|1:4'); if (!ks.length) return; e.preventDefault(); afPush(); ks.forEach(id=>afText(id, '')); afRender(); } });   /* คลุมหลายช่องแล้วกด Delete = ล้างข้อความ (เว้นเกณฑ์และรหัสเอกสาร) */
   document.addEventListener('input', e=>{ if (e.target.id==='afClrIn' && fDraft) afSetClr(e.target.value); });
-  /* คอลัมน์ที่เพิ่ม: หัวข้อ + คำอธิบาย ที่พนักงานเห็นในหน้ากรอก (เพิ่ม 22/12) · col.grp / col.hint */
+  function afSetGrp(i, v){   /* เปลี่ยนชื่อหัวข้อ = เปลี่ยนทุกคอลัมน์ใต้หัวข้อนั้น · ลบชื่อจนว่าง = เอาหัวข้อออก */
+    const h = [...document.querySelectorAll('#admPop .afpg [data-fgs]')].find(x=>x.dataset.fgs.split(',').includes(String(i)));
+    (h ? h.dataset.fgs.split(',') : [i]).forEach(n=>{ const c = fDraft.cols[+n]; if (v) c.grp = v; else delete c.grp; }); return h;
+  }
+  function afGrpEnd(ref){   /* คอลัมน์สุดท้ายของกลุ่มเดียวกันในหน้ากรอก: หัวข้อใหม่ต่อท้ายกลุ่ม ไม่แทรกกลาง */
+    const ks = flShown(fDraft), E = flGrps(fDraft), R = FORM.flatMap(s=>s.rows); let p = '';
+    const own = ks.map(k=>p = k[0]==='n' ? (E[k] ? 'g:'+E[k] : p) : 'r'+(R.findIndex(r=>r.fields.some(f=>f.k===(FIELDS[+k] || {}).k))+1 || 'x'+k)); let i = ks.indexOf(ref); if (i < 0) return ref; while (own[i+1]===own[i]) i++; return ks[i];
+  }
+  function afText(id, t){ const k = id.slice(3), a = id.slice(0, 2); if (a==='fk') fDraft.hdr[k] = t; else if (a==='fc') fDraft.cols[+k].name = t; else if (a==='fg') afSetGrp(+k, t); else if (a==='fr') fDraft.rows[+k].label = t; else if (a==='fd') fDraft.rows[+k].time = t; }
+  /* ช่องด้านบน ↔ หัวกระดาษ เปลี่ยนตามกัน */
+  const AF_META = { amCode:'1:4', amName:'0:2', amDept:'1:0' }, AF_TITLE = 'บันทึกการควบคุม Work in-process 1', AF_DEPT = 'แผนกโรงน้ำเชื่อม';
+  const afRevOf = t => { const f = forms().find(x=>x.sys); if (t==null) return { rev:f.rev, eff:f.eff }; const r = t.match(/Rev\.?\s*([\w.-]+)/i), d = t.match(/(\d{4})[\/-](\d{2})[\/-](\d{2})/); return { rev:r ? r[1] : f.rev, eff:d ? d.slice(1).join('-') : f.eff }; };
+  function afMetaSync(){ const h = fDraft.hdr, r = afRevOf(h['1:3']), v = { amCode:h['1:4'] ?? docCode(), amName:h['0:2'] ?? AF_TITLE, amDept:h['1:0'] ?? AF_DEPT, amRev:r.rev, amEff:r.eff }; Object.entries(v).forEach(([i, t])=>{ const el = $('#'+i); if (el && el!==document.activeElement) el.value = String(t || '').replace(/\n/g, ' '); }); }
+  document.addEventListener('input', e=>{ const id = e.target.id; if (!fDraft || (!AF_META[id] && id!=='amRev' && id!=='amEff')) return; if (fTyp!==id){ afPush(); fTyp = id; }
+    const k = AF_META[id] || '1:3', v = AF_META[id] ? e.target.value.trim() : docRevGen({ rev:$('#amRev').value.trim(), eff:$('#amEff').value }); fDraft.hdr[k] = v; afCells('fk|'+k).forEach(c=>flSetText(c, v)); });
+  /* คอลัมน์ที่เพิ่ม: หัวข้อ + คำอธิบาย ที่พนักงานเห็นในหน้ากรอก · col.grp / col.hint · แสดงเมื่อคลิกหัวคอลัมน์ที่เพิ่มเท่านั้น */
   function afXcfg(box){
-    const el = box.querySelector('.afxcfg'); if (!el) return; const cols = fDraft.cols || [];
-    el.classList.toggle('hide', !cols.length); if (!cols.length){ el.innerHTML = ''; return; }
-    const a = document.activeElement, kk = a && el.contains(a) ? ['afxn','afxg','afxh'].find(x=>a.dataset[x] != null) : null, keep = kk ? [kk, a.dataset[kk], a.selectionStart] : null;
-    el.innerHTML = `<div class="afxh"><b>ช่องที่เพิ่ม · หน้ากรอกของพนักงาน</b><span class="mu">หัวข้อ = ชื่อกลุ่มทางซ้ายของช่อง (ชื่อเดียวกันจะอยู่กลุ่มเดียวกัน) · คำอธิบาย = บอกพนักงานว่าต้องกรอกอะไร (ยังไม่ตั้งชื่อคอลัมน์ = ใช้คำอธิบายเป็นชื่อ)</span></div>
-      <table><colgroup><col style="width:24%"><col style="width:28%"><col><col style="width:40px"></colgroup><thead><tr><th>หัวข้อในหน้ากรอก</th><th>ชื่อคอลัมน์ (หัวกระดาษ)</th><th>คำอธิบายให้พนักงาน</th><th></th></tr></thead><tbody>${cols.map((c, i)=>`<tr>
-        <td><input data-afxg="${i}" value="${esc(c.grp || '')}" placeholder="ช่องที่เพิ่ม" maxlength="60" aria-label="หัวข้อในหน้ากรอกของ ${esc(xName(c))}"></td>
-        <td><input data-afxn="${i}" value="${esc(xDef(c) ? (c.hint ? xName(c) : '') : c.name)}" placeholder="${esc(xName(c))}" maxlength="80" aria-label="ชื่อคอลัมน์ที่ ${i+1}"></td>
-        <td><input data-afxh="${i}" value="${esc(c.hint || '')}" placeholder="เช่น ระบุงานที่ทำในชั่วโมงนี้" maxlength="120" aria-label="คำอธิบายของ ${esc(xName(c))}"></td>
-        <td><button type="button" class="afxdel" data-afdelc="${i}" title="ลบคอลัมน์นี้" aria-label="ลบคอลัมน์ ${esc(xName(c))}">×</button></td></tr>`).join('')}</tbody></table>`;
-    if (keep){ const i = el.querySelector(`[data-${keep[0]}="${keep[1]}"]`); if (i){ i.focus(); try { i.setSelectionRange(keep[2], keep[2]); } catch(_){} } }
+    const el = box.querySelector('.afxcfg'), m = fSel.length===1 && fSel[0].match(/^fc\|(\d+)$/), c = m && fDraft.cols[+m[1]]; if (!el) return; el.classList.toggle('hide', !c);
+    if (!c){ el.innerHTML = ''; el.dataset.k = ''; return; } if (el.dataset.k===c.k) return; el.dataset.k = c.k;
+    el.innerHTML = `<label>หัวข้อในหน้ากรอกของพนักงาน<input data-afxg="${m[1]}" value="${esc(flGrps(fDraft)['n'+m[1]] || '')}" placeholder="ไม่ใส่ = กลุ่มเดียวกับช่องทางซ้าย" maxlength="60"></label><label class="w">คำอธิบายให้พนักงาน<input data-afxh="${m[1]}" value="${esc(c.hint || '')}" placeholder="เช่น ระบุงานที่ทำในชั่วโมงนี้" maxlength="120"></label>`;
   }
   document.addEventListener('input', e=>{ const t = e.target; if (!fDraft || !t.closest || !t.closest('#admPop .afxcfg')) return;
-    const i = t.dataset.afxn ?? t.dataset.afxg ?? t.dataset.afxh, c = fDraft.cols[+i]; if (!c) return; const v = t.value.trim();
-    if (t.dataset.afxn != null){ c.name = v || 'คอลัมน์ใหม่ '+(+i+1); const h = document.querySelector(`#admPop [data-fc="${i}"]`); if (h) h.textContent = xName(c); return; }   /* ชื่อคอลัมน์: เปลี่ยนหัวกระดาษทันที */
-    const p = t.dataset.afxg != null ? 'grp' : 'hint'; if (v) c[p] = v; else delete c[p];
-    if (p==='hint' && xDef(c)){ const h = document.querySelector(`#admPop [data-fc="${i}"]`); if (h) h.textContent = xName(c); const ni = document.querySelector(`#admPop [data-afxn="${i}"]`); if (ni) ni.placeholder = xName(c); } });
+    const i = t.dataset.afxg ?? t.dataset.afxh, c = fDraft.cols[+i]; if (!c) return; if (fTyp!==t){ afPush(); fTyp = t; } const v = t.value.trim(), p = t.dataset.afxg != null ? 'grp' : 'hint'; if (p==='grp'){ const h = afSetGrp(+i, v); if (h) flSetText(h, v); else if (v) afRender(); } else if (v) c[p] = v; else delete c[p];
+    if (p==='hint' && xDef(c)){ const h = document.querySelector(`#admPop [data-fc="${i}"]`); if (h) h.textContent = xName(c); } });
+  document.addEventListener('change', e=>{ if (fDraft && e.target.closest && e.target.closest('#admPop [data-afxg]')) afRender(); });
+  const afBlank = L => { const o = { hdr:{}, clr:{}, bd:{}, cw:{}, mg:[], cols:[], rows:[], hideCols:[], hideRows:[], colOrder:null, rowOrder:null }; Object.keys(o).forEach(k=>{ if (L && L[k]) o[k] = L[k]; }); return o; };
   function formEditDoc(f){
-    fDraft = JSON.parse(JSON.stringify(f.layout || {})); fDraft.hdr = fDraft.hdr || {}; fDraft.cols = fDraft.cols || []; fDraft.rows = fDraft.rows || []; fDraft.hideCols = fDraft.hideCols || []; fDraft.hideRows = fDraft.hideRows || []; fDraft.colOrder = fDraft.colOrder || null; fDraft.rowOrder = fDraft.rowOrder || null; fDraft.clr = fDraft.clr || {}; fSel = []; fFull = true; fDel = null; fDrag = null; fMove = null;
-    pop(`${hd('แก้ไขฟอร์ม · '+esc(f.code), 'คลิกที่ตัวหนังสือตรงไหนก็ได้ในกระดาษเพื่อแก้ · Shift+Enter = ขึ้นบรรทัดใหม่ · Ctrl+คลิก = เลือกหลายช่องเพื่อเปลี่ยนสี · ตัวเลขแถว Max/Min คือเกณฑ์ที่ระบบใช้ตรวจจริง')}
-      <div class="bd afed">
-        <div class="aftool"><button type="button" class="btn" data-afaddc>+ เพิ่มคอลัมน์</button><button type="button" class="btn" data-afaddr>+ เพิ่มแถว</button><span class="afsep"></span>
-          <button type="button" class="btn afdel" data-afdm="col">🗑 ลบคอลัมน์</button><button type="button" class="btn afdel" data-afdm="row">🗑 ลบแถว</button><span class="afsep"></span>
-          <button type="button" class="btn" data-afmv="col">↔ ย้ายคอลัมน์</button><button type="button" class="btn" data-afmv="row">↕ ย้ายแถว</button><span class="afsep"></span>
-          <span class="afclr" role="group" aria-label="สีตัวหนังสือ"><b>สีตัวหนังสือ</b>${AF_CLR.map(([c, n])=>`<button type="button" class="afsw" data-afclr="${c}" style="--c:${c}" title="${n}" aria-label="สี${n}"></button>`).join('')}<label class="afsw afcus" title="เลือกสีเอง"><input type="color" id="afClrIn" value="#7A3E9D" aria-label="เลือกสีเอง"></label><button type="button" class="afclx" data-afclr="">สีเดิม</button></span><div class="grow"></div>
-          <button type="button" class="btn" data-afreset>↺ คืนค่าฟอร์มเดิม</button><button type="button" class="btn" data-afzoomed>↙ ย่อให้พอดี</button></div>
-        <div class="afdbar afmbar hide"><div class="afdt"></div><button type="button" class="btn" data-afstep="-9"></button><button type="button" class="btn" data-afstep="-1"></button><button type="button" class="btn" data-afstep="1"></button><button type="button" class="btn" data-afstep="9"></button><button type="button" class="btn primary" data-afmvx>เสร็จ</button></div>
-        <div class="afdbar afxbar hide"><div class="afdt"></div><button type="button" class="btn" data-afpall></button><button type="button" class="btn afgo" data-afpdel></button><button type="button" class="btn" data-afpx>ยกเลิกการลบ</button></div>
-        <div class="afadded"></div>
-        <div class="afxcfg hide"></div>
+    formLayout(); fDraft = afBlank(JSON.parse(JSON.stringify(f.layout || {}))); gD = null; fSel = []; fFull = true; fDrag = null; fMove = null; fMode = ''; fUndo = []; fTyp = null; fAt = null; const b = (op, t, tip, cls) => `<button type="button" class="btn ${cls || ''}" data-afop="${op}" ${tip ? `title="${tip}" aria-label="${tip}"` : ''}>${t}</button>`, sep = '<span class="afsep"></span>';
+    pop(`${hd('แก้ไขฟอร์ม · '+esc(f.code), 'คลิกช่องเพื่อพิมพ์ · ลากคลุมเพื่อเลือกหลายช่อง (ลากเลยขอบได้) หรือคลิกช่องแรกแล้ว Shift+คลิกช่องสุดท้าย · Shift+Enter = ขึ้นบรรทัดใหม่ · ตัวเลขแถว Max/Min คือเกณฑ์ที่ระบบใช้ตรวจจริง')}
+      <div class="bd afed ged afw">
+        <div class="gmeta"><label>รหัสเอกสาร<input id="amCode"></label><label class="w">ชื่อฟอร์ม<input id="amName"></label><label>ประเภท<input id="amKind" value="${esc(fGrp(f))}"></label><label>แผนก<input id="amDept"></label><label class="s">Rev.<input id="amRev"></label><label>วันที่มีผล<input id="amEff" type="date"></label></div>
+        <div class="aftool">${b('row', '+ เพิ่มแถว')}${b('col', '+ เพิ่มคอลัมน์')}${b('head', '+ เพิ่มหัวข้อ')}${sep}${b('drow', 'ลบแถว', '', 'afdel')}${b('dcol', 'ลบคอลัมน์', '', 'afdel')}${sep}${b('merge', 'รวมช่อง')}${b('split', 'แยกช่อง')}${sep}
+          ${b('mcol', '↔ ย้ายคอลัมน์')}${b('mrow', '↕ ย้ายแถว')}${sep}<span class="afclr"><b>กว้าง</b></span>${b('thin', '−', 'คอลัมน์แคบลง')}${b('wide', '+', 'คอลัมน์กว้างขึ้น')}${sep}${b('bold', '<b>B</b>', 'ตัวหนา')}
+          <span class="afclr" role="group" aria-label="สีตัวหนังสือ">${AF_CLR.map(([c, n])=>`<button type="button" class="afsw" data-afclr="${c}" style="--c:${c}" title="${n}" aria-label="สี${n}"></button>`).join('')}<label class="afsw afcus" title="เลือกสีเอง"><input type="color" id="afClrIn" value="#7A3E9D" aria-label="เลือกสีเอง"></label></span>${sep}${b('undo', '↶ ย้อนกลับ')}
+          <div class="grow"></div><button type="button" class="btn" data-afzoomed>↙ ย่อให้พอดี</button></div>
+        <div class="afdbar afmbar hide"><div class="afdt"></div>${[-9, -1, 1, 9].map(v=>`<button type="button" class="btn" data-afstep="${v}"></button>`).join('')}${b('undo', '↶ ย้อนกลับ')}<button type="button" class="btn primary" data-afmvx>เสร็จ</button></div>
+        <div class="afdbar afmbar afxbar hide" role="status"><div class="afdt"></div>${b('undo', '↶ ย้อนกลับ')}<button type="button" class="btn" data-afmx>ยกเลิก</button></div>
         <div class="afdoc"><div class="afpg wdoc fedit"></div></div>
-        <p class="aerr" id="afErr"></p></div>
-      <div class="ft"><span class="afcnt mu" style="margin-right:auto;align-self:center"></span><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn primary" data-adfsave="${f.id}">บันทึก</button></div>`);
-    $('#admPop .box').classList.add('wide');
-    afRender();
+        <div class="gmeta afxcfg hide"></div>
+        <p class="aerr" id="afErr" role="alert"></p></div>
+      <div class="ft"><button type="button" class="btn" data-afreset>↺ คืนค่าฟอร์มเดิม</button><button type="button" class="btn" data-afundoall hidden></button><span class="gcnt mu" role="status"></span><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn primary" data-adfsave="${f.id}">บันทึก</button></div>`);
+    $('#admPop .box').classList.add('wide'); afRender();
   }
-  document.addEventListener('input', e=>{ const el = e.target.closest && e.target.closest('#admPop .fe'); if (!el || !fDraft) return; const t = el.innerText.replace(/\u00a0/g, ' ').replace(/[ \t]*\n\s*/g, '\n').trim();
-    if (el.dataset.fk) fDraft.hdr[el.dataset.fk] = t; else if (el.dataset.fc) fDraft.cols[+el.dataset.fc].name = t; else if (el.dataset.fr) fDraft.rows[+el.dataset.fr].label = t; else if (el.dataset.fd) fDraft.rows[+el.dataset.fd].time = t; });
-  document.addEventListener('focusout', e=>{ if (e.target.closest && e.target.closest('#admPop .fe') && fDraft) setTimeout(()=>{ if (!document.activeElement || !document.activeElement.closest('#admPop .fe')) { const box = $('#admPop .afadded'); if (box) afRender(); } }, 0); });
-  document.addEventListener('keydown', e=>{ if (e.key==='Enter' && !e.shiftKey && e.target.closest && e.target.closest('#admPop .fe')){ e.preventDefault(); e.target.blur(); } });
+  document.addEventListener('input', e=>{ const el = e.target.closest && e.target.closest('#admPop .fe'); if (!el || !fDraft) return; const id = afCellId(el); if (fTyp!==id){ afPush(); fTyp = id; }
+    afText(id, el.innerText.replace(/\u00a0/g, ' ').replace(/[ \t]*\n\s*/g, '\n').trim()); afMetaSync(); });
+  document.addEventListener('focusout', e=>{ if (e.target.closest && e.target.closest('#admPop .fe') && fDraft) setTimeout(()=>{ if (fDraft && (!document.activeElement || !document.activeElement.closest('#admPop .fe'))) afRender(); }, 0); });
+  document.addEventListener('keydown', e=>{ if (e.key==='Enter' && !e.shiftKey && fDraft && e.target.closest && e.target.closest('#admPop .fe')){ e.preventDefault(); e.target.blur(); } });
   document.addEventListener('click', e=>{
-    const t = e.target; if (!t.closest('#admPop') || !fDraft) return;
-    const focusNew = sel => setTimeout(()=>{ const el = $('#admPop '+sel); if (!el) return; el.scrollIntoView({ block:'nearest', inline:'center' }); el.focus(); const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }, 30);
-    if (t.closest('[data-afaddc]')){ fDraft.cols.push({ k:'c'+Date.now().toString(36), name:'คอลัมน์ใหม่ '+(fDraft.cols.length+1) }); afRender(); return focusNew(`[data-fc="${fDraft.cols.length-1}"]`); }
-    if (t.closest('[data-afaddr]')){ fDraft.rows.push({ label:'แถวใหม่ '+(fDraft.rows.length+1) }); afRender(); return focusNew(`[data-fr="${fDraft.rows.length-1}"]`); }
-    const dc = t.closest('[data-afdelc]'); if (dc){ afDropAdded('col', +dc.dataset.afdelc); fSel = []; if (fMove) fMove.sel = []; if (fDel) fDel.set.clear(); return afRender(); }
-    const dr = t.closest('[data-afdelr]'); if (dr){ afDropAdded('row', +dr.dataset.afdelr); fSel = []; if (fMove) fMove.sel = []; if (fDel) fDel.set.clear(); return afRender(); }
-    if (t.closest('[data-afreset]')){ fSel = []; fDraft = { hdr:afDefHdr(), clr:{}, cols:[], rows:[], hideCols:[], hideRows:[], colOrder:null, rowOrder:null }; afRender(); return toast('คืนค่าฟอร์มเดิมแล้ว (ยังไม่บันทึก)'); }
-    const uc = t.closest('[data-afundoc]'); if (uc){ fDraft.hideCols = fDraft.hideCols.filter(i=>String(i)!==uc.dataset.afundoc); return afRender(); }
-    const ur = t.closest('[data-afundor]'); if (ur){ fDraft.hideRows = fDraft.hideRows.filter(h=>h!==ur.dataset.afundor); return afRender(); }
-    if (t.closest('[data-afundoall]')){ fDraft.hideCols = []; fDraft.hideRows = []; return afRender(); }
-    const dm = t.closest('[data-afdm]'); if (dm){ fSel = []; fDel = { kind:dm.dataset.afdm, set:new Set() }; return afRender(); }
-    const mv = t.closest('[data-afmv]'); if (mv){ fSel = []; fMove = { kind:mv.dataset.afmv, sel:[] }; return afRender(); }
+    const t = e.target; if (!fDraft || !t.closest('#admPop .box') || !$('#admPop .afw')) return;
+    const op = t.closest('[data-afop]'); if (op) return afOp(op.dataset.afop); const cl = t.closest('[data-afclr]'); if (cl) return afSetClr(cl.dataset.afclr);
+    if (t.closest('[data-afreset]')){ afPush(); fSel = []; fMove = null; fMode = ''; fDraft = { ...afBlank(), hdr:afDefHdr() }; afRender(); return toast('คืนค่าฟอร์มเดิมแล้ว (ยังไม่บันทึก)'); }
+    if (t.closest('[data-afundoall]')){ afPush(); fSel = []; fDraft.hideCols = []; fDraft.hideRows = []; return afRender(); }
+    if (t.closest('[data-afmx]')){ fMode = ''; fAt = null; fSel = []; afBar(); return afSelShow(); }
     if (t.closest('[data-afmvx]')){ fMove = null; return afRender(); }
     const sb = t.closest('[data-afstep]'); if (sb && fMove){ const v = +sb.dataset.afstep; return afStep(Math.sign(v), Math.abs(v) > 1); }
-    const ox = t.closest('[data-afordx]'); if (ox){ fDraft[ox.dataset.afordx] = null; return afRender(); }
-    if (t.closest('[data-afpx]')){ fDel = null; return afRender(); }
-    if (t.closest('[data-afpall]')){ const ks = afKeys(); return afPick(ks, !ks.every(k=>fDel.set.has(k))); }
-    if (t.closest('[data-afpdel]')) return afDelete();
-    const cl = t.closest('[data-afclr]'); if (cl) return afSetClr(cl.dataset.afclr);
     const z = t.closest('[data-afzoomed]'); if (z){ fFull = !fFull; z.textContent = fFull ? '↙ ย่อให้พอดี' : '🔍 ดูขนาดจริง'; return afFit(); }
   });
   /* ค่าที่อยู่นอกรูปแบบฟอร์ม (เกณฑ์ · รหัสเอกสาร · Rev.): คืนค่าเดิม = ใส่ข้อความเดิมเฉพาะช่องที่ต่างจากตอนนี้ */
@@ -279,9 +303,11 @@ window.ADM_EXT = (()=>{
     return { hdr, set, form };
   }
   function formSave(id){
-    let limMsg = ''; if (id && !$('#afCode') && fDraft){ const r = afCollect(); if (r.err){ if (fDel || fMove){ fDel = null; fMove = null; afRender(); } $('#afErr').textContent = r.err; const el = $(`#admPop [data-fk="${r.k}"]`); if (el){ el.scrollIntoView({ block:'nearest', inline:'center' }); el.focus(); } return; }
-      fDraft.hdr = r.hdr; Object.assign(forms().find(x=>x.id===id), r.form); Object.assign(S(), r.set); const n = Object.keys(r.set); if (n.length) limMsg = ' · เกณฑ์ที่ใช้ตรวจเปลี่ยนเป็น '+n.map(x=>`${FL_LIMNM[x]} ${x==='diffMax' ? (flPct(r.set[x]) || 'ไม่กำหนด') : (r.set[x] || 'ไม่กำหนด')}`).join(', '); }
-    if (id && !$('#afCode')){ const fo = forms().find(x=>x.id===id); if (fo && fDraft){ const L = fDraft; fo.layout = (Object.keys(L.hdr).length || L.cols.length || L.rows.length || L.hideCols.length || L.hideRows.length || L.colOrder || L.rowOrder || Object.keys(L.clr).length) ? L : null; } fDraft = null; fMove = null; save(); refreshDocCode(); popClose(); renderForms(); return toast('บันทึกฟอร์มแล้ว'+limMsg); }   /* แก้ไขฟอร์มหลักแบบเอกสาร: บันทึกเฉพาะรูปแบบฟอร์ม */
+    let limMsg = ''; if (id && !$('#afCode') && fDraft){ const r = afCollect(); if (r.err){ if (fMove || fMode){ fMove = null; fMode = ''; afRender(); } $('#afErr').textContent = r.err; const el = $(`#admPop [data-fk="${r.k}"]`); if (el){ el.scrollIntoView({ block:'nearest', inline:'center' }); el.focus(); } return; }
+      const nm = $('#amName').value.trim(), fo = forms().find(x=>x.id===id); if (!nm){ $('#afErr').textContent = 'กรอกชื่อฟอร์มก่อนบันทึก'; return $('#amName').focus(); }
+      if (r.hdr['0:2']===AF_TITLE) delete r.hdr['0:2']; if (r.hdr['1:0']===AF_DEPT) delete r.hdr['1:0']; if (nm!==fName(fo)) fo.name = nm===AF_TITLE ? defForms()[0].name : nm; fo.kind = kNorm($('#amKind').value) || fGrp(fo); fo.dept = $('#amDept').value.trim() || AF_DEPT;
+      fDraft.hdr = r.hdr; Object.assign(fo, r.form); Object.assign(S(), r.set); const n = Object.keys(r.set); if (n.length) limMsg = ' · เกณฑ์ที่ใช้ตรวจเปลี่ยนเป็น '+n.map(x=>`${FL_LIMNM[x]} ${x==='diffMax' ? (flPct(r.set[x]) || 'ไม่กำหนด') : (r.set[x] || 'ไม่กำหนด')}`).join(', '); }
+    if (id && !$('#afCode')){ const fo = forms().find(x=>x.id===id); if (fo && fDraft){ const L = fDraft; fo.layout = (Object.keys(L.hdr).length || L.cols.length || L.rows.length || L.hideCols.length || L.hideRows.length || L.colOrder || L.rowOrder || L.mg.length || [L.clr, L.bd, L.cw].some(o=>Object.keys(o).length)) ? L : null; } fDraft = null; fMove = null; save(); refreshDocCode(); popClose(); renderForms(); return toast('บันทึกฟอร์มแล้ว'+limMsg); }   /* แก้ไขฟอร์มหลักแบบเอกสาร: บันทึกเฉพาะรูปแบบฟอร์ม */
   }
   function formOn(f, on){ f.on = on; f.was = true; save(); renderForms(); document.querySelector(`[data-adfon="${f.id}"]`)?.focus({ preventScroll:true }); toast(on ? 'เปิดใช้งานฟอร์มแล้ว' : 'ปิดใช้งานฟอร์มแล้ว'); }
   /* ==================== ฟอร์มที่เพิ่มเอง: กรอกข้อมูล → สร้างตารางเอกสาร → แก้ต่อในกระดาษ ====================
@@ -298,6 +324,7 @@ window.ADM_EXT = (()=>{
     pop(`${hd(id ? 'สร้างตารางให้ฟอร์ม' : 'เพิ่มฟอร์มใหม่', 'กรอกข้อมูลแล้วระบบจะสร้างตารางเอกสารให้ แก้หัวตารางและเพิ่มช่องต่อได้ในกระดาษ')}
       <div class="bd admf"><label>รหัสเอกสาร<input id="afCode" value="${esc(f.code)}" placeholder="เช่น F-FR-012"></label>
       <label>ชื่อฟอร์ม<input id="afName" value="${esc(f.name)}" placeholder="เช่น บันทึกการตรวจถังเก็บ"></label>
+      <label>ประเภท<input id="afKind" value="${esc(f.kind || '')}" placeholder="เช่น WIP 1"></label>
       <label>แผนก<input id="afDept" value="${esc(f.dept)}"></label>
       <div class="two"><label>ความถี่การบันทึก<select id="afFreq">${G_FREQ.map(([k, t])=>`<option value="${k}">${t}</option>`).join('')}</select></label><label>จำนวนคอลัมน์ที่ต้องกรอก<input id="afCols" type="number" min="1" max="40" value="8"></label></div>
       <label id="afRowsBox" hidden>จำนวนแถว<input id="afRows" type="number" min="1" max="150" value="10"></label>
@@ -315,6 +342,7 @@ window.ADM_EXT = (()=>{
       <div id="upMore" hidden><label id="upShBox"><span id="upShT">แผ่นงานในไฟล์</span><select id="upSheet"></select></label>
       <div class="two"><label>รหัสเอกสาร<input id="afCode" placeholder="เช่น F-FR-012"></label><label>แผนก<input id="afDept" value="แผนกโรงน้ำเชื่อม"></label></div>
       <label>ชื่อฟอร์ม<input id="afName" placeholder="เช่น บันทึกการตรวจถังเก็บ"></label>
+      <label>ประเภท<input id="afKind" placeholder="เช่น WIP 1"></label>
       <div class="two"><label>ฉบับแก้ไข (Rev.)<input id="afRev" value="00"></label><label>วันที่มีผล<input id="afEff" type="date" value="${ymd(now())}"></label></div></div>
       <p class="aerr" id="afErr" role="alert"></p></div>
       <div class="ft"><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn primary" data-upgo disabled>อัปโหลด</button></div>`);
@@ -328,19 +356,19 @@ window.ADM_EXT = (()=>{
   async function upSheet(i){
     const U = UP, go = $('#admPop [data-upgo]'), seq = U.seq = (U.seq || 0)+1; U.doc = null; go.disabled = true; $('#afErr').textContent = ''; $('#upInfo').textContent = 'กำลังอ่านไฟล์…';
     try { const d = await U.x.read(i); if (UP!==U || U.seq!==seq) return; U.doc = d; go.disabled = false; $('#upInfo').textContent = d.scan ? 'ไฟล์สแกน เก็บเป็นรูป แก้ตัวหนังสือในรูปไม่ได้ · กดเพื่อเปลี่ยนไฟล์' : `${d.G.length} แถว ${d.G[0].length} คอลัมน์ · กดเพื่อเปลี่ยนไฟล์`;
-      const code = (d.texts.join('\n').match(/\bF-[A-Z]{2}-[\w.\/-]*\w/) || [''])[0], name = U.x.sheets.length > 1 && !U.x.pdf ? U.x.sheets[i] : U.file.replace(/\.(xlsx|pdf)$/i, ''); if (!U.own.afCode) $('#afCode').value = code; if (!U.own.afName) $('#afName').value = name; }
+      const code = (d.texts.join('\n').match(/\bF-[A-Z]{2}-[\w.\/-]*\w/) || [''])[0], name = U.x.sheets.length > 1 && !U.x.pdf ? U.x.sheets[i] : U.file.replace(/\.(xlsx|pdf)$/i, ''); if (!U.own.afCode) $('#afCode').value = code; if (!U.own.afName) $('#afName').value = docTitle(d) || name; if (!U.own.afKind) $('#afKind').value = kNorm(name); }
     catch(e){ if (U.seq===seq){ if (UP===U) $('#upInfo').textContent = 'กดเพื่อเปลี่ยนไฟล์'; upErr(U, e); } }
   }
   function upGo(){
     if (!UP || !UP.doc) return; const v = k => $('#af'+k).value.trim(), er = (m, k) => { $('#afErr').textContent = m; $('#af'+k).focus(); }, code = v('Code'), name = v('Name');
     if (!code) return er('กรอกรหัสเอกสาร', 'Code'); if (!name) return er('กรอกชื่อฟอร์ม', 'Name'); if (forms().some(x=>x.code===code)) return er('รหัสเอกสารนี้มีอยู่แล้ว', 'Code');
-    const { texts, scan, ...doc } = UP.doc, f = { id:'f'+Date.now(), code, name, dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), freq:'', src:UP.file, on:false, doc };
+    const { texts, scan, ...doc } = UP.doc, f = { id:'f'+Date.now(), code, name, kind:kNorm(v('Kind') || name), dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), freq:'', src:UP.file, on:false, doc };
     if (scan || texts.some(t=>/บริษัท/.test(t))) doc.nohd = 1;   /* ในไฟล์มีหัวเอกสารของตัวเองแล้ว ไม่ต้องใส่หัวของระบบซ้ำ */
     Object.entries({ co:'บริษัท เจ้าคุณเกษตรพืชผล จำกัด', name, cl:'รหัสเอกสาร', dept:f.dept, sd:'วันผลิต (Shift Date) (YYYY-MM-DD):', code }).forEach(([k, t])=>{ doc.C['h:'+k] = gCell({ t, b:1 }); });
     UP = null; forms().push(f); fCard = 'all'; fPick = ''; fQ = ''; save(); renderForms(); gEdit(f); toast('อัปโหลดฟอร์มแล้ว เก็บเป็นร่าง แก้ต่อในกระดาษได้เลย');
   }
   document.addEventListener('change', e=>{ if (e.target.id==='upFile') upFile(e.target.files[0]); else if (e.target.id==='upSheet' && UP) upSheet(+e.target.value); });
-  document.addEventListener('input', e=>{ if (UP && /^af(Code|Name)$/.test(e.target.id)) UP.own[e.target.id] = !!e.target.value.trim(); });
+  document.addEventListener('input', e=>{ if (UP && /^af(Code|Name|Kind)$/.test(e.target.id)) UP.own[e.target.id] = !!e.target.value.trim(); });
   ['dragover','dragleave','drop'].forEach(n=>document.addEventListener(n, e=>{ if (!UP) return; const z = e.target.closest && e.target.closest('#admPop .updrop'); if (n!=='dragleave') e.preventDefault(); const b = $('#admPop .updrop'); if (b) b.classList.toggle('on', n==='dragover' && !!z); if (n==='drop' && z) upFile(e.dataTransfer.files[0]); }));
   const gCell = o => { const r = { t:o.t || '' }; ['b','c','nb','al','nw'].forEach(k=>{ if (o[k]) r[k] = o[k]; }); return r; };
   function gBuild(f, kind, nCol, nRow){   /* ตารางตั้งต้น: แถวหัว 1 แถว + แถวข้อมูลตามความถี่ */
@@ -358,7 +386,7 @@ window.ADM_EXT = (()=>{
     if (forms().some(x=>x.code===code && x.id!==id)) return er('รหัสเอกสารนี้มีอยู่แล้ว', 'Code');
     if (!Number.isInteger(nCol) || nCol < 1 || nCol > 40) return er('จำนวนคอลัมน์ใส่ได้ 1–40', 'Cols');
     if (kind==='free' && (!Number.isInteger(nRow) || nRow < 1 || nRow > 150)) return er('จำนวนแถวใส่ได้ 1–150', 'Rows');
-    const d = { code, name, dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), freq:{ hour:'รายชั่วโมง', shift:'รายกะ', day:'รายวัน', free:'กำหนดเอง' }[kind] }; d.doc = gBuild(d, kind, nCol, nRow);
+    const d = { code, name, kind:kNorm(v('Kind') || name), dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), freq:{ hour:'รายชั่วโมง', shift:'รายกะ', day:'รายวัน', free:'กำหนดเอง' }[kind] }; d.doc = gBuild(d, kind, nCol, nRow);
     let f = id && forms().find(x=>x.id===id); if (f) Object.assign(f, d); else { f = { id:'f'+Date.now(), ...d, on:false }; forms().push(f); fCard = 'all'; fPick = ''; fQ = ''; }
     save(); renderForms(); gEdit(f); toast('สร้างตารางแล้ว แก้ต่อในกระดาษได้เลย');   /* บันทึกเป็นร่างไว้ก่อน ปิดหน้าต่างแล้วฟอร์มไม่หาย */
   }
@@ -375,12 +403,12 @@ window.ADM_EXT = (()=>{
     gId = f.id; gD = JSON.parse(JSON.stringify(f.doc)); gSel = []; gUndo = []; gTyp = null; gMode = ''; gDrag = null; gFull = true; fDraft = null; const b = (op, t, tip, cls) => `<button type="button" class="btn ${cls || ''}" data-gop="${op}" ${tip ? `title="${tip}" aria-label="${tip}"` : ''}>${t}</button>`, sep = '<span class="afsep"></span>';
     pop(`${hd('แก้ไขฟอร์ม · '+esc(f.code), 'คลิกช่องเพื่อพิมพ์ · ลากคลุมเพื่อเลือกหลายช่อง (ลากเลยขอบได้) หรือคลิกช่องแรกแล้ว Shift+คลิกช่องสุดท้าย · Shift+Enter = ขึ้นบรรทัดใหม่')}
       <div class="bd afed ged">
-        <div class="gmeta"><label>รหัสเอกสาร<input id="gCode" value="${esc(f.code)}"></label><label class="w">ชื่อฟอร์ม<input id="gName" value="${esc(f.name)}"></label><label>แผนก<input id="gDept" value="${esc(f.dept)}"></label><label class="s">Rev.<input id="gRev" value="${esc(f.rev)}"></label><label>วันที่มีผล<input id="gEff" type="date" value="${esc(f.eff)}"></label></div>
+        <div class="gmeta"><label>รหัสเอกสาร<input id="gCode" value="${esc(f.code)}"></label><label class="w">ชื่อฟอร์ม<input id="gName" value="${esc(f.name)}"></label><label>ประเภท<input id="gKind" value="${esc(fGrp(f))}"></label><label>แผนก<input id="gDept" value="${esc(f.dept)}"></label><label class="s">Rev.<input id="gRev" value="${esc(f.rev)}"></label><label>วันที่มีผล<input id="gEff" type="date" value="${esc(f.eff)}"></label></div>
         <div class="aftool">${b('row', '+ เพิ่มแถว')}${b('col', '+ เพิ่มคอลัมน์')}${sep}${b('drow', 'ลบแถว', '', 'afdel')}${b('dcol', 'ลบคอลัมน์', '', 'afdel')}${sep}${b('merge', 'รวมช่อง')}${b('split', 'แยกช่อง')}${sep}
           ${b('mcol', '↔ ย้ายคอลัมน์')}${b('mrow', '↕ ย้ายแถว')}${sep}<span class="afclr"><b>กว้าง</b></span>${b('thin', '−', 'คอลัมน์แคบลง')}${b('wide', '+', 'คอลัมน์กว้างขึ้น')}${sep}${b('bold', '<b>B</b>', 'ตัวหนา')}
           <span class="afclr" role="group" aria-label="สีตัวหนังสือ">${AF_CLR.map(([c, n])=>`<button type="button" class="afsw" data-gclr="${c}" style="--c:${c}" title="${n}" aria-label="สี${n}"></button>`).join('')}<label class="afsw afcus" title="เลือกสีเอง"><input type="color" id="gClrIn" value="#7A3E9D" aria-label="เลือกสีเอง"></label></span>${sep}${b('undo', '↶ ย้อนกลับ')}
           <div class="grow"></div><button type="button" class="btn" data-gzoom></button></div>
-        <div class="afdbar afmbar gbar hide" role="status"><div class="afdt"></div>${[-9, -1, 1, 9].map(v=>`<button type="button" class="btn" data-gmv="${v}"></button>`).join('')}<button type="button" class="btn" data-gmx>ยกเลิก</button></div>
+        <div class="afdbar afmbar gbar hide" role="status"><div class="afdt"></div>${[-9, -1, 1, 9].map(v=>`<button type="button" class="btn" data-gmv="${v}"></button>`).join('')}${b('undo', '↶ ย้อนกลับ')}<button type="button" class="btn" data-gmx>ยกเลิก</button></div>
         <div class="afdoc"><div class="gpg"></div></div>
         <p class="aerr" id="gErr" role="alert"></p></div>
       <div class="ft"><span class="gcnt mu" role="status"></span><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn primary" data-gsave>บันทึก</button></div>`);
@@ -388,7 +416,7 @@ window.ADM_EXT = (()=>{
   }
   function gRender(){
     const b = $('#admPop .ged'); if (!b || !gD) return; const bd = b.querySelector('.afdoc'), sx = bd.scrollLeft, sy = bd.scrollTop; b.querySelector('.gpg').innerHTML = gPaper(gD, { rev:$('#gRev').value.trim(), eff:$('#gEff').value }, true);
-    b.querySelector('[data-gzoom]').textContent = gFull ? '↙ ย่อให้พอดี' : '🔍 ดูขนาดจริง'; b.querySelector('[data-gop="undo"]').disabled = !gUndo.length; gFit(b); bd.scrollLeft = sx; bd.scrollTop = sy; gShow();
+    b.querySelector('[data-gzoom]').textContent = gFull ? '↙ ย่อให้พอดี' : '🔍 ดูขนาดจริง'; b.querySelectorAll('[data-gop="undo"]').forEach(u=>{ u.disabled = !gUndo.length; }); gFit(b); bd.scrollLeft = sx; bd.scrollTop = sy; gShow();
   }
   function gFit(root){ const pg = root.querySelector('.gpg'), bd = root.querySelector('.afdoc'); pg.style.zoom = 1; if (gFull) return; const cs = getComputedStyle(bd), w = bd.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2; pg.style.zoom = Math.max(.2, Math.min(1, w / pg.scrollWidth)); }
   function gShow(){
@@ -434,7 +462,7 @@ window.ADM_EXT = (()=>{
   }
   function gSetMode(m){ const pre = gBox(gSel); gMv = m==='mcol' && pre ? { a:pre.c0, b:pre.c1 } : m==='mrow' && pre ? { a:pre.r0, b:pre.r1 } : null; gMode = m; gDrag = null; if (m){ gSel = []; if (document.activeElement && document.activeElement.closest('#admPop .ge')) document.activeElement.blur(); getSelection().removeAllRanges(); }
     document.querySelectorAll('#admPop .gbd td').forEach(t=>{ t.classList.toggle('gjoin', t.colSpan > 1 || t.rowSpan > 1); t.classList.remove('gmvs', 'gin', 'gina'); }); gShow(); }
-  const gPush = s => { gUndo.push(s || JSON.stringify(gD)); if (gUndo.length > 50) gUndo.shift(); const u = $('#admPop [data-gop="undo"]'); if (u) u.disabled = false; };
+  const gPush = s => { gUndo.push(s || JSON.stringify(gD)); if (gUndo.length > 50) gUndo.shift(); document.querySelectorAll('#admPop [data-gop="undo"]').forEach(u=>{ u.disabled = false; }); };
   const G_META = { gCode:'h:code', gName:'h:name', gDept:'h:dept' };
   const gMetaSync = () => Object.entries(G_META).forEach(([i, k])=>{ const v = gD.C[k].t.replace(/\n/g, ' '); if ($('#'+i).value!==v) $('#'+i).value = v; });
   function gBox(ids){ let r0 = 1e9, r1 = -1, c0 = 1e9, c1 = -1; gD.G.forEach((r, y)=>r.forEach((k, x)=>{ if (ids.includes(k)){ r0 = Math.min(r0, y); r1 = Math.max(r1, y); c0 = Math.min(c0, x); c1 = Math.max(c1, x); } })); return r1 < 0 ? null : { r0, r1, c0, c1 }; }
@@ -443,7 +471,7 @@ window.ADM_EXT = (()=>{
     const m = {}; G.forEach((r, y)=>r.forEach((k, x)=>{ const o = m[k] = m[k] || { y0:y, y1:y, x0:x, x1:x, n:0 }; o.y1 = Math.max(o.y1, y); o.x0 = Math.min(o.x0, x); o.x1 = Math.max(o.x1, x); o.n++; })); return Object.values(m).every(o=>(o.y1-o.y0+1)*(o.x1-o.x0+1)===o.n);
   }
   function gOp(op){
-    if (op==='undo'){ gMode = ''; gMv = null; if (gUndo.length){ gD = JSON.parse(gUndo.pop()); gSel = []; gTyp = null; gMetaSync(); gRender(); } return; }
+    if (op==='undo'){ gMv = null; gDrag = null; if (gUndo.length){ gD = JSON.parse(gUndo.pop()); gSel = []; gTyp = null; gMetaSync(); gRender(); if (gMode) gSetMode(gMode); } return; }
     if (op==='mcol' || op==='mrow') return gSetMode(op);
     if (gMode && op===gMode) return gSetMode('');   /* กดปุ่มเดิมซ้ำ = ยกเลิก */
     if (op==='merge' && gSel.filter(k=>!k.startsWith('h:')).length < 2) return gSetMode('merge');
@@ -470,7 +498,7 @@ window.ADM_EXT = (()=>{
     const v = k => $('#g'+k).value.trim(), code = v('Code'), name = v('Name'), er = (m, k) => { $('#gErr').textContent = m; $('#g'+k).focus(); };
     if (!code) return er('กรอกรหัสเอกสารก่อนบันทึก', 'Code'); if (!name) return er('กรอกชื่อฟอร์มก่อนบันทึก', 'Name');
     if (forms().some(x=>x.code===code && x.id!==gId)) return er('รหัสเอกสารนี้มีอยู่แล้ว', 'Code');
-    Object.assign(forms().find(x=>x.id===gId), { code, name, dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), doc:gD }); save(); popClose(); renderForms(); toast('บันทึกฟอร์มแล้ว');
+    Object.assign(forms().find(x=>x.id===gId), { code, name, kind:kNorm(v('Kind') || name), dept:v('Dept'), rev:v('Rev') || '00', eff:v('Eff'), doc:gD }); save(); popClose(); renderForms(); toast('บันทึกฟอร์มแล้ว');
   }
   function gView(f){
     gFull = false; pop(`${hd('ฟอร์ม · '+esc(f.code), `${esc(f.name)} · ${esc(docRevGen(f))}`)}<div class="bd afdoc"><div class="gpg">${gPaper(f.doc, f, false)}</div></div>
@@ -520,7 +548,7 @@ window.ADM_EXT = (()=>{
     const td = e.target.closest('.ge'); if (!td) return; const k = td.dataset.g; if (gTyp!==k){ gPush(); gTyp = k; } gD.C[k].t = td.innerText.replace(/\u00a0/g, ' ').replace(/[ \t]*\n[ \t]*/g, '\n').trim(); if (k.startsWith('h:')) gMetaSync(); });
 
   function formInfo(f){   /* ฟอร์มที่เพิ่มเอง: ยังไม่มีตาราง แสดงข้อมูลที่กรอกไว้ */
-    const r = [['รหัสเอกสาร', f.code], ['ชื่อฟอร์ม', f.name], ['แผนก', f.dept], ['ความถี่การบันทึก', f.freq], ['ฉบับแก้ไข (Rev.)', f.rev], ['วันที่มีผล', fmtDate(f.eff)], ['สถานะ', f.on ? 'ใช้งาน' : f.was ? 'ปิดใช้งาน' : 'ร่าง']];
+    const r = [['รหัสเอกสาร', f.code], ['ชื่อฟอร์ม', f.name], ['ประเภท', fGrp(f)], ['แผนก', f.dept], ['ความถี่การบันทึก', f.freq], ['ฉบับแก้ไข (Rev.)', f.rev], ['วันที่มีผล', fmtDate(f.eff)], ['สถานะ', f.on ? 'ใช้งาน' : f.was ? 'ปิดใช้งาน' : 'ร่าง']];
     pop(`${hd('ข้อมูลฟอร์ม · '+esc(f.code))}<div class="bd"><dl class="finfo">${r.map(([a, b])=>`<dt>${a}</dt><dd>${esc(b || '–')}</dd>`).join('')}</dl><p class="finote">ฟอร์มนี้ยังไม่มีตาราง กด "สร้างตาราง" เพื่อสร้างแล้วแก้ต่อได้เลย</p></div><div class="ft">${fAct('del', 'ลบฟอร์ม', 'data-adfdel', f)}<div style="flex:1"></div><button type="button" class="btn" data-adx>ปิด</button><button type="button" class="btn primary" data-adfedit="${f.id}">สร้างตาราง</button></div>`);
   }
   function formView(){   /* แสดงฟอร์มปัจจุบันเป็นหน้าตาเอกสาร (ใบเปล่า พื้นขาว) */
@@ -537,46 +565,6 @@ window.ADM_EXT = (()=>{
     p.querySelector('[data-afzoom]').onclick = e=>{ const full = pg.style.zoom==='1'; if (full) fit(); else pg.style.zoom = 1; e.currentTarget.textContent = full ? '🔍 ดูขนาดจริง' : '↙ ย่อให้พอดี'; };   /* สลับ ย่อพอดีกล่อง / ขนาดจริง (เลื่อนดูได้) */
   }
 
-  /* ---------- บัญชีผู้ใช้ ---------- */
-  let uEl = null, uRole = 'all', uQ = '';
-  function renderUsers(el){
-    uEl = el = el || uEl;
-    const list = USERS.filter(u=>(uRole==='all' || u.r===uRole) && (!uQ || (u.name+' '+u.id).toLowerCase().includes(uQ.toLowerCase())));
-    const cnt = r => USERS.filter(u=>r==='all' || u.r===r).length;
-    el.innerHTML = `<div class="admh"><div><h2>จัดการบัญชีผู้ใช้</h2><p>เพิ่ม/แก้ไขผู้ใช้ กำหนดตำแหน่งและกะ รีเซ็ตรหัสผ่าน และระงับการใช้งาน</p></div><button type="button" class="btn primary" data-aduadd>+ เพิ่มผู้ใช้</button></div>
-      <div class="admk"><div><small>ผู้ใช้ทั้งหมด</small><b>${USERS.length}</b></div><div><small>ใช้งานอยู่</small><b>${USERS.filter(u=>!u.off).length}</b></div><div><small>ระงับ</small><b>${USERS.filter(u=>u.off).length}</b></div><div><small>ยังใช้รหัสเริ่มต้น</small><b>${USERS.filter(u=>!acct(u.id).pw).length}</b></div></div>
-      <div class="card admt"><div class="atools"><div class="seg">${[['all','ทั้งหมด'], ...ROLES.map(r=>[r.id, r.name])].map(([k,t])=>`<button type="button" class="${uRole===k?'on':''}" data-adurole="${k}">${esc(t)} <i>${cnt(k)}</i></button>`).join('')}</div>
-        <input id="aduQ" placeholder="ค้นหาชื่อ หรือรหัสผู้ใช้" value="${esc(uQ)}"></div>
-      <table><thead><tr><th>ชื่อ - นามสกุล</th><th>รหัสผู้ใช้</th><th>ตำแหน่ง</th><th>กะ</th><th class="c">รหัสผ่าน</th><th class="c">ลายเซ็น</th><th class="c">สถานะ</th><th class="r">จัดการ</th></tr></thead><tbody>
-      ${list.map(u=>{ const a = acct(u.id), self = u.id===me().id;
-        return `<tr class="${u.off?'off':''}"><td><div class="aun"><span class="av">${esc(u.name.slice(0,1))}</span><b>${esc(u.name)}</b>${self ? '<span class="chip">คุณ</span>' : ''}</div></td><td class="mono">${esc(u.id)}</td><td>${esc(ROLE_NM(u.r))}${u.r==='qc' && u.qcHead ? ' <span class="chip admsys">หัวหน้า QC</span>' : ''}</td><td>${u.sh ? shName(u.sh) : '<span class="mu">–</span>'}</td>
-        <td class="c">${a.pw ? '<span class="ast on">ตั้งแล้ว</span>' : '<span class="ast opt">ค่าเริ่มต้น</span>'}</td><td class="c">${a.sig ? '<span class="ast on">มี</span>' : '<span class="mu">–</span>'}</td>
-        <td class="c">${u.off ? '<span class="ast off">ระงับ</span>' : '<span class="ast on">ใช้งาน</span>'}</td>
-        <td class="r"><div class="aact"><button type="button" class="btn sm" data-aduedit="${u.id}">แก้ไข</button><button type="button" class="btn sm" data-adupw="${u.id}">รีเซ็ตรหัส</button>${self ? '' : `<button type="button" class="btn sm ${u.off?'':'danger'}" data-aduoff="${u.id}">${u.off ? 'เปิดใช้งาน' : 'ระงับ'}</button>`}</div></td></tr>`; }).join('') || '<tr><td colspan="8" class="c mu" style="padding:28px">ไม่พบผู้ใช้</td></tr>'}
-      </tbody></table></div>
-      <p class="admnote">ผู้ใช้ที่ถูกระงับจะไม่แสดงในหน้าเข้าสู่ระบบ · รีเซ็ตรหัส = กลับไปใช้รหัสเริ่มต้น (1234) ผู้ใช้ต้องตั้งรหัสใหม่ตอนเข้าระบบครั้งถัดไป</p>`;
-    const q = $('#aduQ'); q.oninput = () => { uQ = q.value; const p = q.selectionStart; renderUsers(); const n = $('#aduQ'); n.focus(); n.setSelectionRange(p, p); };
-  }
-  function userEdit(id){
-    const u = id ? USERS.find(x=>x.id===id) : { name:'', r:'op', sh:'A' };
-    pop(`${hd(id ? 'แก้ไขผู้ใช้' : 'เพิ่มผู้ใช้', id ? 'รหัสผู้ใช้ '+esc(id) : 'ระบบสร้างรหัสผู้ใช้ให้อัตโนมัติ · รหัสผ่านเริ่มต้น 1234')}
-      <div class="bd admf"><label>ชื่อ - นามสกุล<input id="auName" value="${esc(u.name)}" placeholder="เช่น สมหญิง ใจงาม"></label>
-      <div class="two"><label>ตำแหน่ง<select id="auRole">${ROLES.map(r=>`<option value="${r.id}" ${r.id===u.r?'selected':''}>${esc(r.name)}</option>`).join('')}</select></label>
-      <label>กะ<select id="auSh"><option value="">– ไม่ระบุ –</option>${SHIFTS.map(x=>`<option value="${x.id}" ${x.id===u.sh?'selected':''}>${esc(x.name)} ${shRange(x)}</option>`).join('')}</select></label></div>
-      <label class="achk" id="auQcH" style="${u.r==='qc' ? '' : 'display:none'}"><input type="checkbox" id="auQcHead" ${u.qcHead ? 'checked' : ''}> <span>หัวหน้า QC <small>รับเอกสารที่พนักงานสำนักงานตีกลับให้หัวหน้า QC</small></span></label>
-      <p class="aerr" id="auErr"></p></div>
-      <div class="ft"><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn primary" data-adusave="${id||''}">บันทึก</button></div>`);
-  }
-  function userSave(id){
-    const name = $('#auName').value.trim(), r = $('#auRole').value, sh = $('#auSh').value, qcHead = r==='qc' && $('#auQcHead').checked;
-    if (!name) return $('#auErr').textContent = 'กรอกชื่อผู้ใช้';
-    if (id === me().id && r !== me().r) return $('#auErr').textContent = 'เปลี่ยนตำแหน่งของบัญชีที่กำลังใช้อยู่ไม่ได้';
-    const a = A();
-    if (id){ const u = USERS.find(x=>x.id===id); Object.assign(u, { name, r, sh:sh||undefined, role:ROLE_NM(r), qcHead }); a.users[id] = { ...(a.users[id]||{}), name, r, sh:sh||undefined, qcHead };
-      const ad = a.added.find(x=>x.id===id); if (ad) Object.assign(ad, { name, r, sh:sh||undefined }); }
-    else { let n = 1; while (USERS.some(x=>x.id===r+n)) n++; const u = { id:r+n, name, r, role:ROLE_NM(r), qcHead, ...(sh ? { sh } : {}) }; USERS.push(u); a.added.push({ ...u }); }
-    save(); popClose(); renderUsers(); toast(id ? 'บันทึกข้อมูลผู้ใช้แล้ว' : 'เพิ่มผู้ใช้แล้ว');
-  }
   function confirmPop(t, msg, attr, okTxt, danger){
     pop(`${hd(t)}<div class="bd"><p class="acf">${msg}</p></div><div class="ft"><button type="button" class="btn" data-adx>ยกเลิก</button><button type="button" class="btn ${danger?'dangerf':'primary'}" ${attr}>${okTxt}</button></div>`);
   }
@@ -599,15 +587,6 @@ window.ADM_EXT = (()=>{
         if (f.sys) return f.on ? confirmPop('ลบฟอร์ม WIP1 ไม่ได้', 'ฟอร์มนี้มีข้อมูลที่พนักงานบันทึกไว้ จึงลบไม่ได้ · ถ้าไม่ต้องการใช้ ให้ปิดใช้งานแทน (พนักงานจะบันทึกข้อมูลใหม่ไม่ได้)', `data-adfoff="${f.id}"`, 'ปิดใช้งานแทน', 1) : toast('ฟอร์ม WIP1 มีข้อมูลที่บันทึกไว้ ลบไม่ได้ · ตอนนี้ปิดใช้งานอยู่แล้ว');
         return confirmPop('ลบฟอร์ม', `ลบฟอร์ม <b>${esc(f.code)} · ${esc(f.name)}</b> ออกจากระบบ?`, `data-adfdelok="${f.id}"`, 'ลบฟอร์ม', 1); }
       if (c('[data-adfdelok]')){ const a = A(); a.forms = forms().filter(x=>x.id!==c('[data-adfdelok]').dataset.adfdelok); save(); popClose(); renderForms(); return toast('ลบฟอร์มแล้ว'); }
-      if (c('[data-adurole]')){ uRole = c('[data-adurole]').dataset.adurole; return renderUsers(); }
-      if (c('[data-aduadd]')){ userEdit(); $('#auRole').onchange = () => $('#auQcH').style.display = $('#auRole').value==='qc' ? '' : 'none'; return; } if (c('[data-aduedit]')){ userEdit(c('[data-aduedit]').dataset.aduedit); $('#auRole').onchange = () => $('#auQcH').style.display = $('#auRole').value==='qc' ? '' : 'none'; return; }
-      if (c('[data-adusave]')) return userSave(c('[data-adusave]').dataset.adusave);
-      if (c('[data-adupw]')){ const u = USERS.find(x=>x.id===c('[data-adupw]').dataset.adupw); return confirmPop('รีเซ็ตรหัสผ่าน', `รีเซ็ตรหัสผ่านของ <b>${esc(u.name)}</b> กลับเป็นรหัสเริ่มต้น (1234)?<br><small>ผู้ใช้ต้องตั้งรหัสใหม่ตอนเข้าระบบครั้งถัดไป · ลายเซ็นยังอยู่</small>`, `data-adupwok="${u.id}"`, 'รีเซ็ตรหัสผ่าน'); }
-      if (c('[data-adupwok]')){ const id = c('[data-adupwok]').dataset.adupwok, a = acct(id); delete a.pw; delete a.pwAt; delete a.pin; delete a.pinAt; save(); popClose(); renderUsers(); return toast('รีเซ็ตรหัสผ่านแล้ว'); }
-      if (c('[data-aduoff]')){ const u = USERS.find(x=>x.id===c('[data-aduoff]').dataset.aduoff);
-        if (u.off){ u.off = false; A().users[u.id] = { ...(A().users[u.id]||{}), off:false }; save(); renderUsers(); return toast('เปิดใช้งานบัญชีแล้ว'); }
-        return confirmPop('ระงับบัญชี', `ระงับบัญชีของ <b>${esc(u.name)}</b>?<br><small>จะเข้าสู่ระบบไม่ได้จนกว่าจะเปิดใช้งานอีกครั้ง · ข้อมูลที่เคยบันทึกยังอยู่ครบ</small>`, `data-aduoffok="${u.id}"`, 'ระงับบัญชี', 1); }
-      if (c('[data-aduoffok]')){ const u = USERS.find(x=>x.id===c('[data-aduoffok]').dataset.aduoffok); u.off = true; A().users[u.id] = { ...(A().users[u.id]||{}), off:true }; save(); popClose(); renderUsers(); return toast('ระงับบัญชีแล้ว'); }
     });
   }
   const CSS = `
@@ -642,6 +621,5 @@ window.ADM_EXT = (()=>{
   `;
   return { init, views:[
     { id:'forms', label:'จัดการฟอร์มเอกสาร', roles:['ad'], icon:IC.form, render:renderForms },
-    { id:'users', label:'จัดการบัญชีผู้ใช้', roles:[],   /* ซ่อนจากเมนูออฟฟิศไว้ก่อน (โค้ดยังอยู่) */ icon:IC.user, render:renderUsers },
   ] };
 })();

@@ -10,7 +10,8 @@ function initExt(){
   }
   for (const [nm, x] of extList()){ try { x.init && x.init(); } catch(e){ console.error(nm+' init', e); } }
 }
-const me = () => USERS.find(u=>u.id===store.user) || USERS[0];
+/* พนักงาน · หัวหน้างาน: sh = กะที่กำลังทำอยู่ตอนนี้ (กะประจำ · กะที่ควบ · กะ 4-5) คิดจากเวลาทุกครั้ง · กะประจำอยู่ใน USERS */
+const me = () => { const u = USERS.find(x=>x.id===store.user) || USERS[0]; if (!['op','sh'].includes(u.r) || !u.sh || typeof actSh!=='function') return u; const s = actSh(u); return s===u.sh ? u : { ...u, sh:s }; };
 const S = () => store.settings;
 function getDoc(date){ if (!store.docs[date]) store.docs[date] = { date, rows:{} }; return store.docs[date]; }
 

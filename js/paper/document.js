@@ -94,6 +94,7 @@ function xlCell(f, col, r, h){
   if (v==null || v==='') return '';
   if (col==='AB') return xlGeneral(v, 5);
   if (col==='AQ') return xlGeneral(v, 10);
+  if ((f.k==='phqc' || f.k==='ds104') && num(v)!=null) return xlNum(v, [Math.min(2, Math.max(1, (String(v).split('.')[1] || '').length)), 1, 0]);   /* ผล QC: แสดงทศนิยมเท่าที่ QC กรอก (ไม่ปัด) */
   if (XL_FMT[col] && num(v)!=null) return xlNum(v, XL_FMT[col]);
   return String(v);
 }
@@ -169,10 +170,29 @@ const FL_LIM = { '5:3':['phsvMax'], '5:4':['phspStd'], '5:7':['phqcMax'], '5:9':
 const FL_LIMNM = { phsvMax:'pHSV Max', phsvMin:'pHSV Min', phspStd:'pHsp', phqcMax:'pHQC Max', phqcMin:'pHQC Min', diffMax:'Diff', ds245Min:'%DS T245 Min', glsMin:'%DS GLS ต่ำสุด', glsMax:'%DS GLS สูงสุด', othMin:'%DS อื่นๆ ต่ำสุด', othMax:'%DS อื่นๆ สูงสุด' };
 const flPct = v => num(v)==null ? '' : +(num(v)*100).toFixed(4)+'%';
 const flLimTxt = (k, st) => k==='5:9' ? flPct(st.diffMax) : k==='5:11' ? `GLS ${st.glsMin} – ${st.glsMax}\nอื่นๆ ${st.othMin}-${st.othMax}` : String(st[FL_LIM[k][0]] ?? '');
+const flBold = (c, v) => { if (v!=null) [c, ...c.querySelectorAll('*')].forEach(e=>e.style.setProperty('font-weight', v ? 700 : 400, 'important')); };
+const flColW = (L, k) => String(k)[0]==='n' ? ((L.cols || [])[+String(k).slice(1)] || {}).w || FL_COLW : (L.cw || {})[k] || Math.round((XL_W[k] || 10)*7.4);   /* ความกว้างคอลัมน์ (px) */
+const flShown = L => { const h = new Set((L.hideCols || []).map(String)); return flColOrder(L).filter(k=>!h.has(k)); };
+const flGrps = L => { const m = {}; let p = ''; flShown(L).forEach(k=>{ if (k[0]!=='n'){ p = ''; return; } p = m[k] = String(((L.cols || [])[+k.slice(1)] || {}).grp || '').trim() || p; }); return m; };   /* หัวข้อของคอลัมน์ที่เพิ่ม · ไม่ได้ตั้ง = ตามคอลัมน์ที่เพิ่มทางซ้าย */
+function flHeads(t, L, ed){   /* วาดหัวข้อที่เพิ่มเอง (col.grp) คร่อมเหนือคอลัมน์ที่อยู่ติดกัน (26/12) */
+  const hr = [...t.tHead.rows].slice(2, 5), G = flGrid(hr), ks = flShown(L), E = flGrps(L), top = c => [0, 1, 2].find(r=>G[r][c]===G[2][c]);
+  for (let c = 0; c < ks.length; c++){ const g = E[ks[c]], y = top(c); if (!g || y > 1) continue; let z = c; while (E[ks[z+1]]===g && top(z+1)===y) z++;
+    const ix = ks.slice(c, z+1).map(k=>+k.slice(1)), col = L.cols[ix[0]], h = document.createElement('th'); h.className = 'fnew'; flSetText(h, g); flColor(h, col.gclr); flBold(h, col.gbd); h.dataset.mid = 'fg|'+col.k; h.dataset.fgs = ix.join(); ed(h, 'fg', ix[0]);
+    for (let r = y; r < 2; r++) for (let q = c; q <= z; q++) G[r][q] = h; c = z; }
+  flEmit(G, hr, new Set());
+}
+function flMerge(t, L, put){   /* รวม/แยกช่องหัวตารางตามลำดับที่ทำไว้ · mg = [{ id, ids:[ช่องที่รวม] } | { s:ช่องที่แยก }] (26/12) */
+  const hr = [...t.tHead.rows].slice(2, 5), G = flGrid(hr), hid = new Set((L.hideCols || []).map(String)), keys = flColOrder(L).filter(k=>!hid.has(k)), mk = (k, cls) => { const h = document.createElement('th'); if (cls) h.className = cls; put(h, k); return h; };
+  L.mg.forEach(o=>{ const at = []; G.forEach((r, y)=>r.forEach((x, c)=>{ if (o.ids ? o.ids.includes(x.dataset.mid) : x.dataset.mid===o.s) at.push([y, c]); })); if (at.length < 2) return;
+    if (!o.ids){ const cls = G[at[0][0]][at[0][1]].className; return at.slice(1).forEach(([y, c])=>{ G[y][c] = mk('s:'+y+':'+keys[c], cls); }); }
+    const ys = at.map(a=>a[0]), xs = at.map(a=>a[1]); if ((Math.max(...ys)-Math.min(...ys)+1)*(Math.max(...xs)-Math.min(...xs)+1)!==at.length) return;   /* ย้ายคอลัมน์จนไม่ติดกันแล้ว = แสดงแยกตามเดิม */
+    const h = mk(o.id); at.forEach(([y, c])=>{ G[y][c] = h; }); });
+  flEmit(G, hr, new Set());
+}
 function applyFormLayout(t, L, edit, date){
   if (!t || !L) return t; const th = t.tHead, tb = t.tBodies[0]; if (!th || !tb) return t;
   const ed = (el, k, v) => { if (!edit) return; el.contentEditable = 'true'; el.spellcheck = false; el.classList.add('fe'); el.dataset[k] = v; };
-  const put = (c, k) => { if (L.hdr && L.hdr[k]!=null) flSetText(c, L.hdr[k]); if (L.clr) flColor(c, L.clr[k]); ed(c, 'fk', k); };   /* แก้ได้ทุกช่องของกระดาษ ยกเว้นโลโก้ และช่องที่ระบบเติมเอง (วันผลิต · วันที่ · ค่าที่บันทึก) */
+  const put = (c, k) => { if (L.hdr && L.hdr[k]!=null) flSetText(c, L.hdr[k]); if (L.clr) flColor(c, L.clr[k]); if (L.bd) flBold(c, L.bd[k]); c.dataset.mid = 'fk|'+k; ed(c, 'fk', k); };   /* แก้ได้ทุกช่องของกระดาษ ยกเว้นโลโก้ และช่องที่ระบบเติมเอง (วันผลิต · วันที่ · ค่าที่บันทึก) */
   [...th.rows].forEach((r, ri)=>[...r.cells].forEach((c, ci)=>{ if (c.matches('.xlogo,.sd')) return; put(c, ri+':'+ci); }));
   [...tb.rows].forEach(r=>{ if (r.dataset.h && r.cells[1]) put(r.cells[1], 'h:'+r.dataset.h); });   /* ช่องเวลา: เปลี่ยนเฉพาะข้อความที่แสดง ชั่วโมงของข้อมูลคงเดิม */
   const N0 = tb.rows[0] ? tb.rows[0].cells.length : 0;   /* จำนวนคอลัมน์เดิม (แถวข้อมูลไม่มี colspan) */
@@ -183,7 +203,7 @@ function applyFormLayout(t, L, edit, date){
     if (th.rows[0] && th.rows[0].cells[2]) th.rows[0].cells[2].colSpan += nc;
     if (th.rows[1] && th.rows[1].cells[3]) th.rows[1].cells[3].colSpan += nc;
     cols.forEach((col, i)=>{
-      const h = document.createElement('th'); h.rowSpan = 3; h.className = 'fnew'; h.textContent = xName(col); flColor(h, col.clr); ed(h, 'fc', i); if (th.rows[2]) th.rows[2].appendChild(h);
+      const h = document.createElement('th'); h.rowSpan = 3; h.className = 'fnew'; h.textContent = xName(col); flColor(h, col.clr); flBold(h, col.bd); h.dataset.mid = 'fc|'+col.k; ed(h, 'fc', i); if (th.rows[2]) th.rows[2].appendChild(h);
       [5, 6].forEach(ri=>{ if (th.rows[ri]) th.rows[ri].appendChild(document.createElement('td')); });
       const R = date ? ((store.docs[date] || {}).rows || {}) : {};   /* ค่าที่พนักงานกรอกในคอลัมน์ที่เพิ่ม */
       [...tb.rows].forEach(r=>{ const d = document.createElement('td'); d.dataset.ci = 'n'+i; const v = r.dataset.h && col.k && R[r.dataset.h] ? R[r.dataset.h]['x_'+col.k] : null; if (v!=null && v!=='') d.textContent = v; r.appendChild(d); });
@@ -191,13 +211,14 @@ function applyFormLayout(t, L, edit, date){
     });
     const w = parseFloat(t.style.getPropertyValue('--xlw')) || 0; if (w) t.style.setProperty('--xlw', (w + nc*FL_COLW)+'px');
   }
+  if (cg && (Object.keys(L.cw || {}).length || cols.some(c=>c.w))){ const ws = [...cg.children].map((c, k)=>flColW(L, k < N0 ? k : 'n'+(k-N0))), sum = ws.reduce((a, b)=>a+b, 0); [...cg.children].forEach((c, k)=>{ c.style.width = (ws[k]/sum*100).toFixed(3)+'%'; }); t.style.setProperty('--xlw', sum+'px'); t.style.setProperty('--sbl', ws[0]+'px'); }   /* ความกว้างที่ปรับเอง */
   (L.rows || []).forEach((row, i)=>{ const tr = document.createElement('tr'); tr.className = 'fnewr'; tr.dataset.fri = i;
-    const lab = document.createElement('td'); lab.className = 'sa'; lab.dataset.ci = '0'; flSetText(lab, row.label ?? ''); flColor(lab, row.clr); ed(lab, 'fr', i);   /* ชื่อแถวอยู่คอลัมน์แรก · ช่อง Time แยกเหมือนแถวชั่วโมง */
-    const tm = document.createElement('td'); tm.className = 'sb'; tm.dataset.ci = '1'; flSetText(tm, row.time || ''); flColor(tm, row.tclr); ed(tm, 'fd', i); tr.append(lab, tm);
+    const lab = document.createElement('td'); lab.className = 'sa'; lab.dataset.ci = '0'; flSetText(lab, row.label ?? ''); flColor(lab, row.clr); flBold(lab, row.bd); ed(lab, 'fr', i);   /* ชื่อแถวอยู่คอลัมน์แรก · ช่อง Time แยกเหมือนแถวชั่วโมง */
+    const tm = document.createElement('td'); tm.className = 'sb'; tm.dataset.ci = '1'; flSetText(tm, row.time || ''); flColor(tm, row.tclr); flBold(tm, row.tbd); ed(tm, 'fd', i); tr.append(lab, tm);
     for (let k = 2; k < N0 + nc; k++){ const d = document.createElement('td'); d.dataset.ci = k < N0 ? k : 'n'+(k-N0); tr.appendChild(d); } tb.appendChild(tr); });
   const hid = new Set((L.hideCols || []).map(Number).filter(n=>n < N0));   /* ลบคอลัมน์เดิม */
   if (hid.size){
-    const w = parseFloat(t.style.getPropertyValue('--xlw')) || 0, cw = [...hid].reduce((a, i)=>a + Math.round((XL_W[i]||10)*7.4), 0);
+    const w = parseFloat(t.style.getPropertyValue('--xlw')) || 0, cw = [...hid].reduce((a, i)=>a + flColW(L, i), 0);
     flDropCols([...th.rows], hid); flDropCols([...tb.rows], hid);
     if (cg) [...cg.children].forEach((c, i)=>{ if (hid.has(i)) c.remove(); });
     if (w) t.style.setProperty('--xlw', Math.max(400, w - cw)+'px');
@@ -205,6 +226,8 @@ function applyFormLayout(t, L, edit, date){
   [5, 6].forEach(i=>{ if (th.rows[i]) th.rows[i].dataset.mm = 'mm'+i; });
   const hr = new Set(L.hideRows || []); if (hr.size){ [...tb.rows].forEach(r=>{ if (r.dataset.h && hr.has(r.dataset.h)) r.remove(); }); flDropMm(th, new Set([...hr].filter(x=>x.startsWith('mm')))); }   /* ลบแถวชั่วโมง / Max / Min */
   if (L.colOrder){ const from = flAllCols(L).filter(k=>!hid.has(+k)), to = flColOrder(L).filter(k=>!hid.has(+k)); if (from.join()!==to.join()) flMoveCols(t, from, to); }
+  if (cols.some(c=>c.grp)) flHeads(t, L, ed);
+  if (L.mg && L.mg.length) flMerge(t, L, put);
   if (L.rowOrder) flMoveRows(t, L.rowOrder);
   return t;
 }
@@ -233,15 +256,15 @@ function xlTableBase(date, opt={}){
   /* แถวข้อมูล 24 ชั่วโมง */
   const ci = opt.curHour ? HOURS.indexOf(opt.curHour) : -1;
   HOURS.forEach((hr,i)=>{
-    const r = d.rows[hr] || {}, any = hasData(r);
+    const r = d.rows[hr] || {}, any = hasData(r), pre = any ? {} : qcPre(date, hr);
     const lt = any && r._late, lg = any ? logOf(r) : [];
     const nos = !any && i < hourIndexNow(date);   /* ถึงเวลาแล้วแต่ยังไม่บันทึก → แถวสีเทา */
     h += `<tr data-h="${hr}" class="${i===ci?'cur':''} ${lt?'late':''} ${nos?'nosave':''}" ${lg.length?`title="${esc(lg.map(x=>`${x.type==='edit'?'แก้ไข':'บันทึกย้อนหลัง'} ${fmtDate(x.at.slice(0,10))} ${x.at.slice(11,16)} น. · ${x.by} · ${x.why}`).join('\n'))}"`:''}>${FIELDS.map((f,ci2)=>{
-      const col = XL_COLS[ci2]; let v = (any || f.k==='calDate' || f.k==='time') ? xlCell(f,col,r,hr) : '';
+      const col = XL_COLS[ci2]; let v = (any || f.k==='calDate' || f.k==='time') ? xlCell(f,col,r,hr) : pre[f.k] ? xlCell(f,col,pre,hr) : '';
       let cls = col==='A' ? 'sa' : col==='B' ? 'sb' : '', style = '';   /* แถวข้อมูลพื้นขาว (เดิมใช้สีตาม Excel: XL_FILL) */
       /* สีเหลืองอ่อน: ช่องที่ถูกแก้ไข (เฉพาะช่องที่เปลี่ยน) · บันทึกย้อนหลังครั้งแรก = ช่องวันที่/เวลา · Remark ที่มีเหตุผล */
       if (any && ((r._chg && r._chg.includes(f.k)) || ((lt || (r._chg||[]).length) && (col==='A' || col==='B')))) cls += ' chg';
-      const w = any ? warnOf(f,r,hr) : '';
+      const w = any ? warnOf(f,r,hr) : f.k==='phqc' && pre.phqc ? warnOf(f,pre,hr) : '';
       if (w) cls += ' bad';
       if ((col==='P'||col==='Q') && v==='Open') cls += ' ok';
       if (col==='AO' && /re/i.test(v)) cls += ' bad';
@@ -509,7 +532,7 @@ function viewDoc(date){
       <div style="flex:1"></div>
       ${ro ? expBtns(`data-docpdf="${date}"`, `data-xlsx="${date}"`) : ''}${act ? `<div class="dvact">${act}</div>` : ''}
       <div class="dvst"><small>บันทึกแล้ว</small><b>${nSaved}<i>/${HOURS.length} ชม.</i></b></div>
-      ${myRole().id==='op' ? `<button type="button" class="btn primary dvedit" data-dvedit="${date}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>แก้ไข</button>` : ''}
+      ${myRole().id==='op' && entAny(date) ? `<button type="button" class="btn primary dvedit" data-dvedit="${date}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></svg>แก้ไข</button>` : ''}
     </div>
     ${opRetBar(date)}
     ${docTimeline(date)}

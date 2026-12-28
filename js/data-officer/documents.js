@@ -10,6 +10,7 @@ function adNav(){   /* หัวข้อกลุ่มเมนู + ป้า
   [['dash','งานตรวจ'],['sum','งานบันทึก'],['arch','เอกสาร'],['forms','ข้อมูลแผนก']].forEach(([g,t])=>{ const a = nav.querySelector(`a[data-go="${g}"]`); if (a){ const d = document.createElement('div'); d.className = 'grp adgrp'; d.textContent = t; a.before(d); } });
   const n = homeDocs().filter(x=>adJobOf(x, 'rv')).length + adQcDocs().filter(x=>x.st==='approved').length + hcTodo(), a = nav.querySelector('a[data-go="dash"]');
   if (n && a) a.insertAdjacentHTML('beforeend', `<span class="hv-badge adbdg">${n}</span>`);
+  acqBadge();   /* ป้ายจำนวนคำขอที่เมนูจัดการบัญชีผู้ใช้ (ถูกล้างไปพร้อมป้ายอื่นด้านบน) */
 }
 /* ===== ออฟฟิศ: คลังเอกสาร (แบบตัวอย่างโรงแป้ง) · แผนก › หมวดเอกสาร › แบบฟอร์ม › เดือน › ใบรายวัน · แสดงเฉพาะที่มีข้อมูล ===== */
 /* คลังเอกสารโรงน้ำเชื่อม แบ่งตาม WIP (เรียงเลขน้อย → มาก · Stock Sac ท้ายสุด) · ตอนนี้มีแบบฟอร์มในระบบแค่ WIP1 */
@@ -36,18 +37,24 @@ let arPg = 0;
 /* แฟ้ม F-FR-19 บันทึกส่งมอบงานระหว่างกะ (22/12): ประวัติการส่งรับกะของพนักงาน · รายการ = handHistCard · เปิดใบ = f19Paper ดูอย่างเดียว */
 const AR_HAND = { id:'f19', name:'ส่งรับกะ', code:'F-FR-19', title:'บันทึกส่งมอบงานระหว่างกะ' };
 let arHandK = '';   /* ใบที่เปิดอยู่ 'วันผลิต|กะ' */
+let arHandTab = '';   /* แท็บในแฟ้ม F-FR-19: '' = ประวัติกะ | 'ask' = ตามส่งกะของหัวหน้างาน (27/12 ผู้ใช้สั่ง) */
 const arHands = w => { const H = hhSet(w); return Object.keys(H).filter(k=>H[k].at); };
 function renderArHand(){
   const el = $('#adTrk'), H = hhSrc(), ks = arHands(hhWho);
   if (arHandK && !(H[arHandK] || {}).at) arHandK = '';
   if (!arHandK){
+    if (arHandTab==='ask' && adHandOpen(el)) return;   /* เปิดดูกะที่ตามอยู่ */
+    const nAsk = hcItems().filter(x=>x.st==='miss').length, tab = (v, t, n) => `<button type="button" role="tab" data-artab="${v}" aria-selected="${arHandTab===v}" class="${arHandTab===v ? 'on' : ''}">${t}${n ? `<i class="hcn">${n}</i>` : ''}</button>`;
+    const tabs = `<div><div class="hhtabs" role="tablist">${tab('ask', 'ตามส่งกะ', nAsk)}${tab('', 'ประวัติกะ')}</div></div>`;
+    if (arHandTab==='ask'){ el.innerHTML = `<div class="ar"><div class="ahd">${arBack()}<div><h2>${AR_HAND.title}</h2><small>${AR_HAND.code} · ${HH_WHO.sh}</small></div></div>${tabs}${hcAskCard()}</div>`; return; }
     const left = `${arBack()}<div><h2>${AR_HAND.title}</h2><small>${AR_HAND.code} · ${HH_WHO[hhWho]} · ทั้งหมด ${ks.length} ใบ · รับกะแล้ว ${ks.filter(k=>H[k].recvBy).length} ใบ</small></div><div class="grow"></div>
       <div class="seg asw" role="group" aria-label="เลือกดูของใคร">${Object.entries(HH_WHO).map(([w, t])=>`<button type="button" data-srwho="${w}" aria-pressed="${w===hhWho}" class="${w===hhWho ? 'on' : ''}">${t}</button>`).join('')}</div>`;
-    el.innerHTML = `<div class="ar"><div class="ahd">${left}</div>${handHistCard()}</div>`; return; }
+    el.innerHTML = `<div class="ar"><div class="ahd">${left}</div>${tabs}${handHistCard()}</div>`; return; }
   el.innerHTML = `<div class="ar">${handRO(H, arHandK, 'data-arhback')}</div>`;   /* handover.js */
 }
 document.addEventListener('click', e=>{ if (!e.target.closest) return;
   const r = e.target.closest('#adTrk [data-arhand]'); if (r){ if (r.dataset.arwho) hhWho = r.dataset.arwho; arGroup = 'hand'; arHandK = r.dataset.arhand; renderArch(); return window.scrollTo(0, 0); }
+  const tb = e.target.closest('#adTrk [data-artab]'); if (tb){ arHandTab = tb.dataset.artab; hcDoc = ''; hcRet = false; renderArch(); return window.scrollTo(0, 0); }
   const w = e.target.closest('#adTrk [data-srwho]'); if (w){ if (w.dataset.srwho!==hhWho){ hhWho = w.dataset.srwho; hhF = 'all'; hhPick = ''; hhN = 7; } return renderArch(); }
   if (e.target.closest('#adTrk [data-arhback]')){ arHandK = ''; if (arQ) arGroup = ''; renderArch(); window.scrollTo(0, 0); } });
 /* คลังเอกสาร (ดูตามแบบฟอร์ม): หน้าแรก = WIP ที่มีเอกสาร + ป้ายเล็กของ WIP ที่ยังไม่มีแบบฟอร์ม · กด WIP แล้วเห็นรายการเอกสารเลย */
@@ -59,7 +66,7 @@ function renderArch(){
   const recs = dt => [...new Set(Object.values(getDoc(dt).rows || {}).filter(hasData).map(r=>r.recorder).filter(Boolean))];
   const search = `<label class="dsearch">${AR_SVG('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2)}<input id="arQ" type="search" placeholder="ค้นหาวันที่ ชื่อฟอร์ม หรือรหัสฟอร์ม" value="${esc(arQ)}" aria-label="ค้นหาเอกสาร"></label>`;
   const sentAt = a => { const d = a ? new Date(a) : null; return d && !isNaN(d) ? [fmtDate(ymd(d)), d.toTimeString().slice(0,5)] : ['–', '–']; };
-  const handRow = x => { const h = hhSet(x.w)[x.k], sh = SHIFTS.find(y=>y.id===x.k.split('|')[1]); return `<tr class="hrow" data-arhand="${x.k}" data-arwho="${x.w}"><td>${fmtDate(x.dt)}</td><td class="hwrap">${AR_HAND.code}<small>${AR_HAND.title} · ${esc(sh.name)} · ${HH_WHO[x.w]}</small></td><td>–</td><td>–</td><td><span class="hst ${h.recvBy ? 'done' : 'todo'}">${hcTx(h, x.w)}</span></td><td title="ส่งโดย ${esc(h.by || '–')}">${sentAt(h.at)[0]}</td><td>${sentAt(h.at)[1]}</td>
+  const handRow = x => { const h = hhSet(x.w)[x.k], sh = SH_ALL.find(y=>y.id===x.k.split('|')[1]); return `<tr class="hrow" data-arhand="${x.k}" data-arwho="${x.w}"><td>${fmtDate(x.dt)}</td><td class="hwrap">${AR_HAND.code}<small>${AR_HAND.title} · ${esc(sh.name)} · ${HH_WHO[x.w]}</small></td><td>–</td><td>–</td><td><span class="hst ${h.recvBy ? 'done' : 'todo'}">${hcTx(h, x.w)}</span></td><td title="ส่งโดย ${esc(h.by || '–')}">${sentAt(h.at)[0]}</td><td>${sentAt(h.at)[1]}</td>
         <td class="arvw"><div class="dact"><button type="button" class="btn hico" title="ดูเอกสาร" aria-label="ดูเอกสาร">${AR_SVG('<path d="m9 5 7 7-7 7"/>')}</button></div></td></tr>`; };
   /* ตารางเอกสาร: แบบเดียวกับหน้าตรวจและติดตามเอกสาร */
   const table = (list, none) => { const per = 10, pages = Math.max(1, Math.ceil(list.length/per)); if (arPg >= pages) arPg = pages-1;
@@ -72,7 +79,7 @@ function renderArch(){
   const tools = f ? '' : search + clrBtn('ar', arQ, '');   /* หน้าแรกและผลค้นหาทั้งคลัง: ช่องค้นหาอยู่แถวเดียวกับปุ่มสลับ (24/12) */
   if (q){   /* ค้นหาทั้งคลัง หรือเฉพาะแบบฟอร์มที่เปิดอยู่ */
     const files = (f ? [f] : G.flatMap(x=>x.forms)).flatMap(fo=>arDocs(fo).filter(x=>qHit(q, x.dt, [`${fo.name}_${x.dt}`, fo.title, docCode()])).map(x=>[fo, x]));
-    if (!f) files.push(...['op','sh'].flatMap(w=>arHands(w).map(k=>({ k, w, dt:k.split('|')[0] }))).filter(x=>qHit(q, x.dt, [AR_HAND.name, AR_HAND.code, AR_HAND.title, 'ประวัติการส่งรับกะ', SHIFTS.find(y=>y.id===x.k.split('|')[1]).name, HH_WHO[x.w], hhSet(x.w)[x.k].by, hhSet(x.w)[x.k].recvBy])).map(x=>[AR_HAND, x]));
+    if (!f) files.push(...['op','sh'].flatMap(w=>arHands(w).map(k=>({ k, w, dt:k.split('|')[0] }))).filter(x=>qHit(q, x.dt, [AR_HAND.name, AR_HAND.code, AR_HAND.title, 'ประวัติกะ', SH_ALL.find(y=>y.id===x.k.split('|')[1]).name, HH_WHO[x.w], hhSet(x.w)[x.k].by, hhSet(x.w)[x.k].recvBy])).map(x=>[AR_HAND, x]));
     files.sort((a, b)=>b[1].dt.localeCompare(a[1].dt) || (a[1].k && b[1].k ? b[1].k.localeCompare(a[1].k) : 0));
     left = `${f ? arBack() : ''}<div><h2>ผลการค้นหา</h2><small>พบ ${files.length} ใบ${f ? ' ใน '+esc(f.name) : ''}</small></div>`;
     panel = `${f ? `<div class="htools">${search}${clrBtn('ar', arQ, '')}</div>` : ''}${table(files, 'ไม่พบเอกสาร · ลองค้นด้วยวันที่ เช่น 2026/10/01')}`;
@@ -85,7 +92,7 @@ function renderArch(){
         <span class="ag">${AR_SVG('<path d="m9 6 6 6-6 6"/>', 2.2, 20)}</span></button>`; };
     left = `<div><h2>แผนกโรงน้ำเชื่อม</h2><small>เลือกแฟ้มเพื่อดูเอกสาร</small></div>`;
     const hk = ['op','sh'].flatMap(w=>arHands(w).map(k=>hhSet(w)[k])), handTile = !hk.length ? '' : `<button type="button" class="atile" data-arg="hand" data-arf="${AR_HAND.id}"><span class="ai">${AR_SVG('<path d="M7 7h11l-3-3M17 17H6l3 3"/>', 1.8, 24)}</span>
-        <span class="an"><b>ประวัติการส่งรับกะ</b><small>${AR_HAND.code} · ${AR_HAND.title} · พนักงานและหัวหน้างาน</small></span>
+        <span class="an"><b>ประวัติกะ</b><small>${AR_HAND.code} · ${AR_HAND.title} · พนักงานและหัวหน้างาน</small></span>
         <span class="as"><small>เอกสารทั้งหมด</small><b>${hk.length}</b></span><span class="as"><small>รับกะแล้ว</small><b>${hk.filter(h=>h.recvBy).length}</b></span>
         <span class="ag">${AR_SVG('<path d="m9 6 6 6-6 6"/>', 2.2, 20)}</span></button>`;
     panel = `<div class="abody">${has.length || handTile ? `<div class="atiles"><div class="atileh" aria-hidden="true"><span>แฟ้มเอกสาร</span><span class="as">เอกสารทั้งหมด</span><span class="as">ตรวจ / รับกะแล้ว</span><span class="ag"></span></div>${has.map(tile).join('')}${handTile}</div>` : '<p class="muted" style="margin:0;padding:24px 0;text-align:center">ยังไม่มีเอกสารในคลัง</p>'}
@@ -106,7 +113,7 @@ document.addEventListener('click', e=>{
   const pg = t.closest('[data-arpg]'); if (pg){ arPg += +pg.dataset.arpg; return renderArch(); }
   if (t.closest('[data-arnav]')){ arQ = ''; arGroup = ''; arFolder = ''; arPg = 0; return renderArch(); }
   const go = t.closest('[data-arf]'); if (!go) return;   /* เปิด WIP → เห็นรายการเอกสารเลย */
-  hhF = 'all'; hhPick = ''; hhN = 7; hhWho = 'op'; arHandK = '';
+  hhF = 'all'; hhPick = ''; hhN = 7; hhWho = 'op'; arHandK = ''; arHandTab = '';
   arGroup = go.dataset.arg; arFolder = go.dataset.arf; arPick = ''; arQ = ''; arPg = 0; renderArch(); window.scrollTo(0, 0);
 });
 document.addEventListener('change', e=>{ const id = e.target.id; if (id==='arForm'){ arFolder = e.target.value; arPick = ''; arPg = 0; renderArch(); } else if (id==='arPick'){ arPick = e.target.value; arPg = 0; renderArch(); } });
